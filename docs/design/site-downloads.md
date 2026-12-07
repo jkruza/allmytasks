@@ -42,6 +42,12 @@ published, edited or deleted; nobody edits `site/index.html` for a release.
   and that is what updates the site. Releases created by a workflow using `GITHUB_TOKEN` would not start the
   Pages workflow, which does not apply here because a person publishes the draft.
 
+- **Separate `build` and `deploy` jobs.** `build` tests, renders and uploads the `github-pages` artifact; `deploy`
+  (`needs: build`, with the environment) only runs `actions/deploy-pages`. If the deploy step hits a transient GitHub
+  error, use "Re-run failed jobs": it reruns `deploy` against the existing artifact. With one combined job, a re-run
+  uploaded a second artifact with the same name and `deploy-pages` failed with "Multiple artifacts named
+  github-pages" (run 47857024503, [#161](https://github.com/jkruza/allmytasks/issues/161)).
+
 ## Testing
 
 `.github/pages/test_render_downloads.py` and `test_fetch_releases.py` (standard-library `unittest`) cover the selection rules, the empty
