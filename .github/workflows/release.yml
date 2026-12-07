@@ -14,7 +14,7 @@ jobs:
   build:
     name: publish (${{ matrix.rid }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ startsWith(matrix.rid, 'osx-') && 120 || 30 }}
     strategy:
       fail-fast: true
       matrix:
