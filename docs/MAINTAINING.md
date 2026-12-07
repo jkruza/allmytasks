@@ -33,7 +33,13 @@ file in Settings → Rules → Rulesets → New ruleset → Import.
 - **main-protection**: PR required, 1 approval, code-owner review, approval of the
   latest push, resolved conversations, linear history, signed commits (see
   [Verified commits](#verified-commits)), squash merge only, no force-push or deletion, and
-  `build (windows-latest)`, `build (ubuntu-latest)`, `build (macos-latest)` must pass.
+  `build (windows-latest)` and `build (ubuntu-latest)` must pass. `build (macos-latest)` is
+  deliberately **not** required: GitHub's macOS runners are capacity constrained and can leave a job
+  queued for a long time, so a PR can merge before macOS has built. macOS still runs on every PR and
+  on the push to `main`, so it catches up there; look at it if it is red. macOS jobs get a 120 minute
+  timeout in `ci.yml` and `release.yml` (30 or 20 for the others). The timeout counts run time only: if
+  GitHub never assigns a runner it cancels the job itself, and a re-run is the fix.
+  The release still waits for every platform.
   If you rename the CI job, update the required checks or every PR will be blocked.
 - **Docs-only changes skip build and test.** A `changes` job in `ci.yml` detects PRs and
   pushes that touch only `docs/**`, `*.md`, `LICENSE` or `.github/ISSUE_TEMPLATE/**`. The

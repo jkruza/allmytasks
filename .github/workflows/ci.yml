@@ -59,7 +59,8 @@ jobs:
     # and the required checks would stay pending.
     name: build (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    # macOS runners are scarce; the build(macos-latest) check is not required, see docs/MAINTAINING.md.
+    timeout-minutes: ${{ matrix.os == 'macos-latest' && 120 || 20 }}
     strategy:
       fail-fast: false
       matrix:
@@ -104,7 +105,7 @@ jobs:
     needs: changes
     name: package (${{ matrix.rid }})
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: ${{ startsWith(matrix.rid, 'osx-') && 120 || 30 }}
     strategy:
       fail-fast: false
       matrix:
