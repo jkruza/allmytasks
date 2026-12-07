@@ -96,7 +96,7 @@ depends on nobody else being able to sign in as you.
 1. Make sure `main` is green.
 2. Tag and push: `git tag -s v0.1.0 -m "v0.1.0" && git push origin v0.1.0`
 3. The Release workflow tests, publishes self-contained single-file builds for
-   win-x64, win-arm64, linux-x64, linux-arm64, osx-x64 and osx-arm64, then waits.
+   win-x64, win-arm64, linux-x64, linux-arm64 and osx-arm64, then waits.
 4. Approve the `release` environment deployment in the Actions run.
 5. Review the draft release it creates, then publish it.
 
@@ -114,7 +114,7 @@ Each release run builds, per platform (design: [packaging.md](design/packaging.m
 
 - Windows: a per-user MSI and the portable zip, for x64 and arm64.
 - Linux: AppImage, `.deb`, `.rpm` and the tarball, for x64 and arm64.
-- macOS: tarballs of the plain executable (no `.app` bundle or dmg yet, issue #59).
+- macOS: a tarball of the plain executable for Apple silicon only (Intel Macs are not built; issue #163; no `.app` bundle or dmg yet, issue #59).
 
 x64 packages are installed and started once with `--version` in the build job (MSI on the Windows runner; deb and rpm in
 Debian, Ubuntu and Fedora containers). The draft release also gets `SHA256SUMS.txt` and GitHub build provenance

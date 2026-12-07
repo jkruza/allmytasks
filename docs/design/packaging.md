@@ -21,7 +21,7 @@ This document covers what is shared; the per-OS sections are the scope of the th
 | --- | --- |
 | `win-x64`, `win-arm64` | `AllMyTasks-<tag>-<rid>.zip` |
 | `linux-x64`, `linux-arm64` | `AllMyTasks-<tag>-<rid>.tar.gz` |
-| `osx-x64`, `osx-arm64` | `AllMyTasks-<tag>-<rid>.tar.gz` |
+| `osx-arm64` | `AllMyTasks-<tag>-<rid>.tar.gz` |
 
 Plus `SHA256SUMS.txt`, a draft release behind the `release` environment approval. The archives stay as the
 portable option on every OS.
@@ -119,7 +119,7 @@ Once signed releases exist, a manifest in `microsoft/winget-pkgs` (installer typ
 
 ### Bundle
 
-`AllMyTasks.app` for `osx-arm64` and `osx-x64`:
+`AllMyTasks.app` for `osx-arm64` (Apple silicon only; Intel `osx-x64` builds were dropped, issue #163):
 
 - `Contents/MacOS/AllMyTasks` is the published single-file binary; `Info.plist` with `CFBundleIdentifier`
   `com.jkruza.allmytasks` (the same id as the launchd label in [launch-at-login.md](launch-at-login.md)),
