@@ -169,7 +169,32 @@ public sealed partial class App : Application
 
         var window = new MainWindow { DataContext = shell };
         window.Activated += (_, _) => _ = scheduler.OnWindowActivatedAsync();
-        var tray = new TrayService(application, desktop, window, shell, appSettings);
+        TrayService? tray = null;
+        var compact = new CompactWindowService(
+            new CompactUpcomingViewModel(
+                agenda,
+                appSettings,
+                clock,
+                zone,
+                async (entry, day) =>
+                {
+                    Show();
+                    await shell.OpenEntryAsync(entry, day);
+                },
+                () =>
+                {
+                    Show();
+                    shell.ShowOverdueTasks();
+                }),
+            appSettings,
+            viewState,
+            window,
+            engine,
+            changes,
+            clock);
+        shell.ToggleCompactWindow = compact.Toggle;
+        tray = new TrayService(application, desktop, window, shell, appSettings, compact.Toggle);
+        void Show() => tray!.Show();
         if (!StartupOptions.FromArguments(desktop.Args ?? []).StartInTray)
         {
             // With --tray the window is left out of desktop.MainWindow, which would show it; TrayService.Show adds it on request.
@@ -201,6 +226,7 @@ public sealed partial class App : Application
             releaseChecker.Dispose();
         });
         shutdown.Add("sync engine", engine.Dispose);
+        shutdown.Add("compact window", compact.Dispose);
         shutdown.Add("tray icon", tray.Dispose);
         shutdown.Add("view models", shell.Dispose);
         shutdown.Add("feed factory", feedFactory.Dispose);

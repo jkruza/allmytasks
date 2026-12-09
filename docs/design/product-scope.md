@@ -56,7 +56,7 @@ Also built (designed 2026-11-11; they make the overview better without adding so
   Not creating, editing text, moving or deleting. Tracking issue [#75](https://github.com/jkruza/allmytasks/issues/75),
   design in [write-support.md](write-support.md).
 
-- **Also planned:** [in-app sign-in button](microsoft-work-accounts.md#known-limits) ([#116](https://github.com/jkruza/allmytasks/issues/116)), [compact upcoming window](compact-upcoming-window.md) ([#141](https://github.com/jkruza/allmytasks/issues/141)), [command palette](command-palette.md) ([#142](https://github.com/jkruza/allmytasks/issues/142)), [localisation](localisation.md) ([#143](https://github.com/jkruza/allmytasks/issues/143)) and [database encryption](database-encryption.md) ([#144](https://github.com/jkruza/allmytasks/issues/144)).
+- **Also planned:** [in-app sign-in button](microsoft-work-accounts.md#known-limits) ([#116](https://github.com/jkruza/allmytasks/issues/116)), [command palette](command-palette.md) ([#142](https://github.com/jkruza/allmytasks/issues/142)), [localisation](localisation.md) ([#143](https://github.com/jkruza/allmytasks/issues/143)) and [database encryption](database-encryption.md) ([#144](https://github.com/jkruza/allmytasks/issues/144)).
 
 Todoist task completion ([#54](https://github.com/jkruza/allmytasks/issues/54), [complete-tasks.md](complete-tasks.md))
 was built before this refocus. It stays, as an opt-in preview of write support; see

@@ -799,6 +799,26 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         Mode = ViewMode.Day;
     }
 
+    /// <summary>Shows or hides the compact upcoming window; set by the app once the window service exists.</summary>
+    public Action? ToggleCompactWindow { get; set; }
+
+    /// <summary>Opens the main view on an entry from the compact window: a task's details, or the event's day with its details.</summary>
+    public async Task OpenEntryAsync(AgendaEntry entry, DateOnly day)
+    {
+        if (entry is TaskEntry)
+        {
+            await ShowTaskDetailsAsync(entry.Key);
+            return;
+        }
+
+        Mode = ViewMode.Day;
+        CurrentDate = day;
+        await ShowDetailsAsync(entry);
+    }
+
+    /// <summary>Opens the All tasks view limited to overdue tasks.</summary>
+    public void ShowOverdueTasks() => OpenOverdueTasks();
+
     private void OpenOverdueTasks()
     {
         _tasks.Due = TasksViewModel.DueChoices.First(c => c.Value == DueOption.Overdue);

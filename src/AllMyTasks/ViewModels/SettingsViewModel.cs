@@ -70,7 +70,44 @@ public sealed partial class SettingsViewModel : ViewModelBase
         HighlightConflicts = settings.Current.HighlightConflicts;
         CountAllDayBusy = settings.Current.CountAllDayBusy;
         CheckForUpdates = settings.Current.CheckForUpdates;
+        CompactLimitOptions = WithCurrent([4, 5, 6, 8, 10, 12, 15, 20], settings.Current.CompactLimit);
+        SelectedCompactLimit = settings.Current.CompactLimit;
+        CompactAlwaysOnTop = settings.Current.CompactAlwaysOnTop;
+        CompactOpacityPercent = settings.Current.CompactOpacityPercent;
+        CompactHideWhenMainFocused = settings.Current.CompactHideWhenMainFocused;
     }
+
+    /// <summary>The small upcoming window (docs/design/compact-upcoming-window.md).</summary>
+    public IReadOnlyList<int> CompactLimitOptions { get; }
+
+    [ObservableProperty]
+    public partial int SelectedCompactLimit { get; set; }
+
+    partial void OnSelectedCompactLimitChanged(int value) =>
+        _settings.Update(s => s with { CompactLimit = value });
+
+    [ObservableProperty]
+    public partial bool CompactAlwaysOnTop { get; set; }
+
+    partial void OnCompactAlwaysOnTopChanged(bool value) =>
+        _settings.Update(s => s with { CompactAlwaysOnTop = value });
+
+    [ObservableProperty]
+    public partial bool CompactHideWhenMainFocused { get; set; }
+
+    partial void OnCompactHideWhenMainFocusedChanged(bool value) =>
+        _settings.Update(s => s with { CompactHideWhenMainFocused = value });
+
+    [ObservableProperty]
+    public partial int CompactOpacityPercent { get; set; }
+
+    partial void OnCompactOpacityPercentChanged(int value) =>
+        _settings.Update(s => s with { CompactOpacityPercent = Math.Clamp(value, 40, 100) });
+
+    /// <summary>The always-on-top option is a request; say so where the compositor decides (Linux Wayland).</summary>
+    public static string CompactTopmostNote => OperatingSystem.IsLinux()
+        ? "On Linux with Wayland the desktop decides whether a window stays on top, so this may have no effect."
+        : "Keeps the small window above your other windows.";
 
     /// <summary>Mark events that overlap in time (docs/design/conflict-highlight.md).</summary>
     [ObservableProperty]

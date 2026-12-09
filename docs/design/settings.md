@@ -63,7 +63,8 @@ Stored as JSON under the key `settings.app` in the existing `settings` table (se
   "dateOnlyTaskReminderTime": "09:00", "snoozeMinutes": 10,
   "checkForUpdates": true, "highlightConflicts": true, "countAllDayBusy": false, "onboardingDismissed": false,
   "hideDuplicateEvents": true, "hideDuplicateTasks": false,
-  "showWorkload": true, "workloadMeetingHours": 6, "workloadTasks": 8
+  "showWorkload": true, "workloadMeetingHours": 6, "workloadTasks": 8,
+  "compactLimit": 8, "compactAlwaysOnTop": false, "compactOpacityPercent": 100, "compactHideWhenMainFocused": false
 }
 ```
 
@@ -77,6 +78,7 @@ Other persisted keys (written through `ViewStateStore` or `ISettingsStore`):
 | --- | --- |
 | `view.shell` | Selected view and the shared filter toggles |
 | `view.tasks` | The All tasks filter, sort and grouping, and the id of the saved filter in use (`FilterId`) |
+| `view.compact` | Position and size of the compact window ([compact-upcoming-window.md](compact-upcoming-window.md)) |
 | `view.details` | Width of the details pane after the user dragged it ([details-pane-resize.md](details-pane-resize.md)) |
 | `filters.tasks` | The user's [saved All tasks filters](search-and-saved-filters.md#saved-filters): `{"version":1,"filters":[...]}` |
 
@@ -99,7 +101,7 @@ window included). Opened from a toolbar button next to Sources.
 - **Updates** has *Check for new versions* ([update-check.md](update-check.md)). Source diagnostics have no setting; verbose logging is a switch in the Sources window ([source-diagnostics.md](source-diagnostics.md)).
 - **Notifications** has *Show reminders*, how long before events, whether to remind about tasks, the time for tasks with a date but no time, and the snooze length. See [reminders.md](reminders.md).
 - **Startup** has *Launch All My Tasks when I log in* and its sub-option *Start minimized to tray*. See [launch-at-login.md](launch-at-login.md).
-- **Window** has one checkbox, *Keep running in the system tray when the window is closed* (`closeToTray`, default on). See [system-tray.md](system-tray.md).
+- **Window** has *Keep running in the system tray when the window is closed* (`closeToTray`, default on). See [system-tray.md](system-tray.md). **Small window** (also on the System page) has the number of entries, always on top, opacity and hide-while-main-is-in-front for the [compact window](compact-upcoming-window.md).
 - `SettingsViewModel` is thin: it exposes the options and writes through `SettingsService`.
 
 ## Tests

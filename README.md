@@ -22,8 +22,8 @@ Todoist tasks can also be completed and reopened from the app once you switch on
 - **Research (not scheduled):** Windows code signing, macOS packaging, Microsoft work and school accounts, runtime plug-in support, MCP support, and AI summaries and planning with local models.
 
 Also built: a first-run welcome and checklist, overlap highlighting, one entry for the same event from two
-sources, per-source diagnostics, an optional update check, a seven-day workload strip in Upcoming and an About page in Settings (version, links, built-in sign-in clients). Further ideas
-(compact window, command palette, localisation, database encryption) are designed but not built; they are
+sources, per-source diagnostics, an optional update check, a seven-day workload strip in Upcoming, a small always-available "coming up" window and an About page in Settings (version, links, built-in sign-in clients). Further ideas
+(command palette, localisation, database encryption) are designed but not built; they are
 listed in the roadmap.
 
 Details: [product scope](docs/design/product-scope.md) and [roadmap](docs/design/roadmap.md).
