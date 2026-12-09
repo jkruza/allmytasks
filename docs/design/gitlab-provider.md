@@ -6,14 +6,14 @@ GitLab's public documentation and have since been tried against a live instance 
 
 ## Scope
 
-In version 1:
+Included:
 
 - **gitlab.com and self-managed** instances: the source has a base URL, default `https://gitlab.com`.
 - Open **issues assigned to me**, and open **merge requests assigned to me or awaiting my review**.
 - Each project with at least one such item becomes a `TaskList` collection named by its path with namespace.
 - Read-only.
 
-Not in version 1: To-Do list items other than review requests (those are covered by the reviewer query), epics, pipelines, boards, writing back, OAuth.
+Not included: To-Do list items other than review requests (those are covered by the reviewer query), epics, pipelines, boards, writing back, OAuth.
 
 ## Mapping
 
@@ -28,7 +28,7 @@ Not in version 1: To-Do list items other than review requests (those are covered
 | Reviewer = me | Label `review requested` |
 | `web_url` | `Url` |
 | `updated_at` | `LastModified` |
-| Priority | None (labels such as `priority::1` are not interpreted in version 1) |
+| Priority | None (labels such as `priority::1` are not interpreted for now) |
 
 ## Authentication
 
@@ -55,12 +55,12 @@ HTTP handler for paging and 429. Token never in logs or database; instance text 
 
 Decided by Jarek, 2026-11-01.
 
-- **Review requests are part of version 1.** Merge requests where I am a requested reviewer are shown next to
+- **Review requests are included.** Merge requests where I am a requested reviewer are shown next to
   assigned ones (the `reviewer_username` query above), labelled `review requested`. This is a requirement, not an
   option, so how reviewer requests behave across GitLab versions is the first item to check
   (see [Unverified](#unverified)).
-- The rest of GitLab's To-Do list (mentions, build failures, approvals) is not in version 1.
-- There is no group-level scope in version 1.
+- The rest of GitLab's To-Do list (mentions, build failures, approvals) is not included.
+- There is no group-level scope for now.
 
 ## Future refinements
 

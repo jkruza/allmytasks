@@ -2,7 +2,7 @@
 
 Clicking an event or dated task in any calendar view shows its details in a pane on the
 right of the main window. This doc covers the pane itself (a host other detail views, such
-as task details, plug into) and what the calendar entry details show. v1 is read-only, like
+as task details, plug into) and what the calendar entry details show. The first release is read-only, like
 the rest of the app.
 
 ## Goals

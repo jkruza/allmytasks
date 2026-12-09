@@ -4,7 +4,7 @@ Tracked in [#74](https://github.com/jkruza/allmytasks/issues/74). **Status: impl
 
 ## Goal
 
-A version 1 view for triage: every open task from every source that has no due date. Undated tasks never show on
+A view for triage: every open task from every source that has no due date. Undated tasks never show on
 the calendar grids or in Upcoming, so without this they are easy to forget. Todoist's Inbox, GitHub issues
 without a milestone and Jira issues without a due date all end up here.
 

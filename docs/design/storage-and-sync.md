@@ -206,7 +206,7 @@ Last successful sync time is always shown, so stale data is never mistaken for f
   logs are off by default.
 - No telemetry, analytics or crash upload. If crash reporting is added later, it is opt-in
   and strips content.
-- At rest, the database is **not encrypted in v1**; it relies on OS account protection and
+- At rest, the database is **not encrypted for now**; it relies on OS account protection and
   disk encryption. Stated plainly in user docs. Encryption (SQLCipher) is a possible later
   option and would interact with the Linux PIN-protected secret file.
 - Export and "delete all my data" are straightforward because it is one directory.

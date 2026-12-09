@@ -17,11 +17,11 @@ the Graph HTTP client are designed once in
 [outlook-calendar-provider.md](outlook-calendar-provider.md#microsoft-identity-and-graph-client-shared-with-to-do)
 and are summarised here only where To Do depends on them.
 
-Read-only in v1: no `POST`, `PATCH` or `DELETE`, and `CollectionInfo.IsReadOnly = true`.
+Read-only for now: no `POST`, `PATCH` or `DELETE`, and `CollectionInfo.IsReadOnly = true`.
 
 ## Scope
 
-In v1:
+Included:
 
 - Sign in with a personal Microsoft account; several accounts at once, one source each.
 - List the user's To Do lists (including the default Tasks list, Flagged email, and lists
@@ -30,7 +30,7 @@ In v1:
 - Title, notes, due date, start date, status, completion time, importance, categories,
   recurrence (shown, not expanded), and checklist items as subtasks.
 
-Not in v1 (documented so absence is a decision, not a bug):
+Not included (documented so absence is a decision, not a bug):
 
 - Writing (complete, edit, create, delete). Needs `Tasks.ReadWrite`; see
   [Write support later](#write-support-later).
@@ -268,9 +268,9 @@ committed: it is entered per source or embedded at build time from `AMT_MICROSOF
 
 ## Write support later
 
-Not designed in detail. Notes so nothing in v1 blocks it:
+Not designed in detail. Notes so nothing for now blocks it:
 
-- Needs `Tasks.ReadWrite`; the user is asked to consent again, so v1 does not ask for it up
+- Needs `Tasks.ReadWrite`; the user is asked to consent again, so the first release does not ask for it up
   front.
 - `@odata.etag` and the raw payload are kept now. Graph accepts `If-Match` on `PATCH`.
 - Smallest, most valuable first: complete a task (`PATCH` `status` = `completed`), through
@@ -308,7 +308,7 @@ Not designed in detail. Notes so nothing in v1 blocks it:
 | 2 | Does a checklist-only edit appear in task delta? | Assume not until tested; the 24-hour full snapshot covers it. Remove it if testing shows delta is reliable. |
 | 3 | Is the "midnight means date-only" rule right for every To Do client? | Verify against real accounts; adjust with the `isReminderOn` and zone data if not. |
 | 4 | Are the To Do web deep links stable? | Best-effort; fall back to the web app root. |
-| 5 | Should body HTML be kept as HTML for a future rich details pane? | Plain text for v1; raw body is kept so nothing is lost. |
+| 5 | Should body HTML be kept as HTML for a future rich details pane? | Plain text for now; raw body is kept so nothing is lost. |
 | 6 | Show Flagged email as a list, hidden by default, or not at all? | Show it; the user can hide the collection like any other. |
 | 7 | Use the Microsoft Graph SDK or a thin `HttpClient`? | Decided in the Outlook doc; this provider needs only about four endpoints, so a thin client is enough. |
 

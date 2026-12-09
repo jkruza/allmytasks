@@ -13,7 +13,7 @@ This doc covers only what is specific to Google.
 
 ## Scope
 
-In v1:
+Included:
 
 - Sign in with a personal Google account or a Google Workspace (work/school) account, in the
   system browser, with no password handled by the app.
@@ -22,7 +22,7 @@ In v1:
 - Recurring events, moved and cancelled occurrences, all-day events, time zones.
 - Read-only: `CollectionInfo.IsReadOnly = true` for all calendars, whatever the Google access role.
 
-Not in v1, documented so absence is a decision:
+Not included, documented so absence is a decision:
 
 - Writing (create, edit, delete, RSVP). The scope choice below keeps the door open.
 - Reminders, attachments. The meeting link, organiser and attendees are display-only data ([meeting-url-and-attendees.md](meeting-url-and-attendees.md)).
@@ -117,7 +117,7 @@ How the client reaches a build, what the form does without one, and revoke on re
 | `id` | `Id` |
 | `summaryOverride` ?? `summary` | `DisplayName` |
 | `backgroundColor` | `Color` (`#RRGGBB`) |
-| `accessRole` | `IsReadOnly = true` in v1 regardless; the role is kept in the raw payload for the write milestone |
+| `accessRole` | `IsReadOnly = true` for now regardless; the role is kept in the raw payload for the write milestone |
 | `selected` and not `hidden` | initial `IsVisible`; afterwards the local choice wins |
 | `deleted: true` | omitted |
 
@@ -352,7 +352,7 @@ cancelled single occurrence in a delta, and whether `calendarList` `selected` hi
 
 ## Open questions
 
-**Decided 2026-10-26 (maintainer):** all proposals below are accepted. Jarek owns the Google Cloud project, consent screen and verification, submitted before the first public release (#1); client id/secret reach builds as release-workflow build properties (#2); one `google` source for Calendar and Tasks (#4); declined invitations map to `Cancelled` (#5); no history limit in v1 (#6); `MeetingUrl` is added to `CalendarEvent` in a small PR agreed with the Outlook design (#7).
+**Decided 2026-10-26 (maintainer):** all proposals below are accepted. Jarek owns the Google Cloud project, consent screen and verification, submitted before the first public release (#1); client id/secret reach builds as release-workflow build properties (#2); one `google` source for Calendar and Tasks (#4); declined invitations map to `Cancelled` (#5); no history limit for now (#6); `MeetingUrl` is added to `CalendarEvent` in a small PR agreed with the Outlook design (#7).
 
 | # | Question | Proposal |
 | --- | --- | --- |
@@ -360,6 +360,6 @@ cancelled single occurrence in a delta, and whether `calendarList` `selected` hi
 | 2 | How do the client id/secret get into builds without tripping secret scanning? | Release-workflow build properties, never committed literals |
 | 3 | Per-source "bring your own client" fields in the UI? | No. Configuration and environment variables only, as in the Google Tasks design |
 | 4 | One `google` source for calendar and tasks? | Yes, settled together with the Google Tasks design; maintainer to confirm when approving both |
-| 5 | Declined invitations: hide, or show greyed out? | Hide (map to `Cancelled`) in v1; revisit with an attendee model |
-| 6 | Very large calendars (Holidays, long-lived work calendars) make the first sync slow, and sync tokens forbid `timeMin`. Limit history at all? | No in v1. If needed: a first sync with `timeMin` and no sync token, polling with `updatedMin`, trading delete detection for size |
+| 5 | Declined invitations: hide, or show greyed out? | Hide (map to `Cancelled`) for now; revisit with an attendee model |
+| 6 | Very large calendars (Holidays, long-lived work calendars) make the first sync slow, and sync tokens forbid `timeMin`. Limit history at all? | No for now. If needed: a first sync with `timeMin` and no sync token, polling with `updatedMin`, trading delete detection for size |
 | 7 | Add `MeetingUrl` to `CalendarEvent`? | Yes, in a small PR agreed with the Outlook design |

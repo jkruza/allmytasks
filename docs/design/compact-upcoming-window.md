@@ -1,6 +1,6 @@
 # Compact upcoming window
 
-Tracked in [#141](https://github.com/jkruza/allmytasks/issues/141). **Status: proposed, version 2.**
+Tracked in [#141](https://github.com/jkruza/allmytasks/issues/141). **Status: proposed.**
 
 ## Goal
 
@@ -13,7 +13,7 @@ calls Upcoming the likely tray or compact view.
 - Opened from the tray menu ([system-tray.md](system-tray.md)) and from a shortcut; remembers position and size.
 - Content: the same `UpcomingList` as the Upcoming view, limited to the next N entries (default 8) plus an Overdue
   count. Row: time, title, collection colour dot, source badge. A "Now" marker when something is on.
-- Click a row: opens the main window on that entry's details. No editing, no checkboxes before version 2 writes.
+- Click a row: opens the main window on that entry's details. No editing, no checkboxes before write support.
 - Options: always on top (off by default), opacity, hide when the main window is focused.
 - Narrow layout, minimum about 280 px wide, using the design-system tokens, light and dark.
 

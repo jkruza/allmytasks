@@ -1,6 +1,6 @@
 # Highlight overlapping events across calendars
 
-Tracked in [#136](https://github.com/jkruza/allmytasks/issues/136). **Status: implemented, version 1.**
+Tracked in [#136](https://github.com/jkruza/allmytasks/issues/136). **Status: implemented.**
 
 ## Goal
 

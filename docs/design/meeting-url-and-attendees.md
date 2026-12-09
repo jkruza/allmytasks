@@ -5,7 +5,7 @@ been tried, the points in [Unverified](#unverified) are not individually confirm
 
 Add a join link and the people on an event to the model, fill them from the providers that have them, and show them
 in the [details pane](details-pane.md). The meeting link was accepted as a small model change in the Google Calendar
-design ([open question 7](google-calendar-provider.md)); attendees were left out of v1 on purpose
+design ([open question 7](google-calendar-provider.md)); attendees were left out of scope on purpose
 ([domain-model.md](domain-model.md)) and the details pane says so. This brings both in as **display only**.
 
 ## Goals
@@ -114,7 +114,7 @@ Event data is third-party input.
 
 ## Docs to update with the implementation
 
-[domain-model.md](domain-model.md) (the "left out of v1" list and the event type), [details-pane.md](details-pane.md),
+[domain-model.md](domain-model.md) (the "left out of scope" list and the event type), [details-pane.md](details-pane.md),
 [google-calendar-provider.md](google-calendar-provider.md), [outlook-calendar-provider.md](outlook-calendar-provider.md),
 [ical-caldav-provider.md](ical-caldav-provider.md), [storage-and-sync.md](storage-and-sync.md), the README and the
 [roadmap](roadmap.md).

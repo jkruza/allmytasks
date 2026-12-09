@@ -28,8 +28,9 @@ signed by GitHub and show Verified.
 - **DCO.** Sign-off is a `Signed-off-by:` line in the message, independent of the signature, so
   it keeps working unchanged. Web-commit sign-off is also required in the
   repo settings.
-- **Identity.** Claude's commits are authored by the bot account (`jkruza-ai-bot`) or, with
-  plain `git`, by the noreply identity. Neither matters for `main`: the squash commit takes the
+- **Identity.** All of Claude's commits are authored and committed by the bot account
+  (`jkruza-ai-bot`, git identity `jkruza's AI bot <jkruza+aibot@gmail.com>`), never by the maintainer's
+  own identity. That does not matter for `main`: the squash commit takes the
   PR author and is committed by GitHub.
 - **Squash merges.** Unaffected: GitHub signs the merge.
 - **Dependabot.** Its commits are signed by GitHub, and it uses PRs, so it merges as usual.

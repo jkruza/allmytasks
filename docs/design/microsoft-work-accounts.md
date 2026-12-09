@@ -1,6 +1,6 @@
 # Microsoft work and school accounts
 
-Tracking issue: [#118](https://github.com/jkruza/allmytasks/issues/118). Research item, not scheduled for a version (moved from version 1 by the maintainer, 2026-11-05).
+Tracking issue: [#118](https://github.com/jkruza/allmytasks/issues/118). Research item, not scheduled (moved out of the first release by the maintainer, 2026-11-05).
 
 Status: design only, a research item (label `research`, no milestone) that is not scheduled for any version. Nothing here is implemented, and none of it has been tried against a work tenant.
 
@@ -10,7 +10,7 @@ the sign-in change, the app registration, what tenant administrators will see an
 how we test. It extends, and does not replace,
 [outlook-calendar-provider.md](outlook-calendar-provider.md#microsoft-identity-and-graph-client-shared-with-to-do)
 (sign-in, tokens, Graph client) and [microsoft-todo-provider.md](microsoft-todo-provider.md). It supersedes the
-section "Work and school accounts (not in v1)" in the first of those; that section is rewritten to point here.
+section "Work and school accounts (not included)" in the first of those; that section is rewritten to point here.
 
 ## Summary
 
@@ -39,13 +39,13 @@ Not in this feature (decisions, not oversights):
 
 | Not included | Why / where it goes |
 | --- | --- |
-| Microsoft Planner tasks | Different Graph API and permissions (Planner needs group access that is more sensitive than `Tasks.Read`). Likely to matter to work users; candidate for version 2 |
-| Shared, delegate, room and Microsoft 365 group calendars | Already out of v1 ([outlook-calendar-provider.md](outlook-calendar-provider.md#scope)); `Calendars.Read.Shared` is a bigger ask for admins |
+| Microsoft Planner tasks | Different Graph API and permissions (Planner needs group access that is more sensitive than `Tasks.Read`). Likely to matter to work users; a candidate once work accounts are live |
+| Shared, delegate, room and Microsoft 365 group calendars | Already out of scope ([outlook-calendar-provider.md](outlook-calendar-provider.md#scope)); `Calendars.Read.Shared` is a bigger ask for admins |
 | Windows single sign-on broker (WAM) | Would fix some conditional-access cases ([below](#conditional-access-and-device-policies)); optional later |
 | National clouds (US Government, China) | Different authority and Graph host; unchanged from the personal design |
 | Exchange on-premises mailboxes | Graph serves Exchange Online only. Shown as a clear message |
-| Writing | Version 2, [write-support.md](write-support.md) |
-| In-app "Sign in" button and progress view | Version 2, [#116](https://github.com/jkruza/allmytasks/issues/116); see [Known limits](#known-limits) |
+| Writing | Planned, [write-support.md](write-support.md) |
+| In-app "Sign in" button and progress view | Planned, [#116](https://github.com/jkruza/allmytasks/issues/116); see [Known limits](#known-limits) |
 
 ## Sign-in changes
 
@@ -333,7 +333,7 @@ Follow-up work, after this design is accepted. Small, independent steps; each sh
    validation, `prompt=select_account`; old sources keep `consumers`. Tests as above.
 2. **Errors, per-feature health, account label.** Mapping table, admin-consent link builder, warning text, `/me`
    label. Tests as above.
-3. **Docs.** Update `outlook-calendar-provider.md` (replace the "not in v1" section and the "personal accounts"
+3. **Docs.** Update `outlook-calendar-provider.md` (replace the "not included" section and the "personal accounts"
    wording), `microsoft-todo-provider.md`, `oauth-setup.md` (registration with *any directory and personal*,
    publisher verification, tenant field, rewrite the "Work and school accounts (not supported yet)" section),
    `product-scope.md`, `roadmap.md`, `README.md`, `docs/design/README.md`, and add `docs/work-accounts-admin.md`.
@@ -346,7 +346,7 @@ No new package, no new project, no `.github/` change.
 
 ## Known limits
 
-- **No in-app sign-in button** (version 2, [#116](https://github.com/jkruza/allmytasks/issues/116)). For personal accounts
+- **No in-app sign-in button** (planned, [#116](https://github.com/jkruza/allmytasks/issues/116)). For personal accounts
   re-signing in by editing the source is tolerable. For work accounts with short sign-in frequency it will be
   annoying, and the "needs attention" state and the message are the only guidance. Raising the priority of #116 is
   worth considering if live testing shows frequent expiry.
@@ -363,7 +363,7 @@ No new package, no new project, no `.github/` change.
 | 2 | Which domain is the **publisher domain**? | `allmytasks.jkruza.com` or `jkruza.com`, whichever the Partner Center contact email can match |
 | 3 | Default **Account type** for new sources | *Any Microsoft account* (`common`); old and self-registered personal-only apps pick *Personal* |
 | 4 | Test tenant source | Developer sandbox if eligible, else a short Business trial |
-| 5 | Is **Planner** wanted in version 2? | Raise as a separate item once work accounts are live; do not widen scopes now |
+| 5 | Is **Planner** wanted later? | Raise as a separate item once work accounts are live; do not widen scopes now |
 | 6 | Show the account label for personal sources too? | Yes; same mechanism, same privacy rules |
 
 ## Sources

@@ -22,7 +22,7 @@ the All tasks view.
 ## Non-goals
 
 - Searching provider data that is not cached (for example events outside the sync window).
-- Full-text ranking, fuzzy matching or search operators (`from:`, `before:`) in v1.
+- Full-text ranking, fuzzy matching or search operators (`from:`, `before:`) for now.
 - Saved filters for the calendar views.
 - Sharing or exporting filters.
 
@@ -90,7 +90,7 @@ The All tasks filter bar gets a **Filters** menu:
 - Rename, delete and reorder.
 - **Clear** returns to the default (Open, any due date).
 
-Built-in filters are not shipped in v1; the user's list starts empty.
+Built-in filters are not shipped for now; the user's list starts empty.
 
 ### Data
 

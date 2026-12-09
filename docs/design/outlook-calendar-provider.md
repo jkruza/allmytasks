@@ -14,7 +14,7 @@ account (see [Testing](#testing)).
 
 ## Scope
 
-In v1:
+Included:
 
 - Sign in with a personal Microsoft account in the system browser.
 - List the account's calendars (own, shared with the user, subscribed holiday calendars) and let the
@@ -23,7 +23,7 @@ In v1:
   online-meeting link, categories, status, free/busy, recurring series and their exceptions.
 - Several Microsoft accounts at once. Each is its own source.
 
-Not in v1 (decisions, not oversights):
+Not included (decisions, not oversights):
 
 - Work and school accounts in this first implementation (designed in [microsoft-work-accounts.md](microsoft-work-accounts.md)).
 - A project-owned application registration shipped in the source. The client id is configuration; see
@@ -132,7 +132,7 @@ no MSAL dependency), authority `https://login.microsoftonline.com/consumers`.
    again. A background sync opens the browser **at most once per source instance**, so a 15-minute timer never
    throws browser windows at the user.
 
-Known limits of this shape, accepted for v1: there is no in-app "Sign in" button or progress dialog (the form is
+Known limits of this shape, accepted for now: there is no in-app "Sign in" button or progress dialog (the form is
 schema-driven), no device-code fallback for machines without a browser, and the account name is not shown. A
 proper sign-in view model is a follow-up.
 
@@ -202,7 +202,7 @@ Meanwhile a work calendar can be added through its published `.ics` link with th
 | `id` | `Id` |
 | `name` | `DisplayName` (suffix with owner when the calendar is shared and owned by someone else) |
 | `hexColor` (`#RRGGBB`) | `Color`; if empty or `auto`, none, so the app picks one |
-| `canEdit` | not used in v1; `IsReadOnly` is always `true` |
+| `canEdit` | not used for now; `IsReadOnly` is always `true` |
 | `isDefaultCalendar` | not used; every calendar is visible on first run and the user hides the ones they do not want |
 
 Calendars that disappear from the list are removed with their events; a calendar answering 404 keeps
@@ -220,7 +220,7 @@ Graph v1.0 offers two ways to read events, and neither is a complete replacement
 | `/me/calendars/{id}/events` | Single events and **series masters** (with `patternedRecurrence`). Exceptions are not in the list | No (calendar-wide delta is beta only) |
 | `/me/calendars/{id}/calendarView?startDateTime&endDateTime` | **Occurrences and exceptions** already expanded by the server, plus single events, for a date range | **Yes**, `/calendarView/delta`, per calendar and per range |
 
-**Decision: v1 uses `calendarView/delta` and stores each occurrence as a plain, non-recurring event.**
+**Decision: The first release uses `calendarView/delta` and stores each occurrence as a plain, non-recurring event.**
 
 Why:
 
@@ -257,7 +257,7 @@ included).
   (`IsFullSnapshot = true`), so anything outside the new window is deleted by the engine. Cost: one
   full read, a few thousand events at most for a busy calendar.
 - If the user navigates beyond the window, views simply show nothing there. Window size is a constant in
-  code, not a setting, in v1. See open questions.
+  code, not a setting, for now. See open questions.
 
 ### Algorithm per calendar
 
@@ -405,9 +405,9 @@ holiday calendars for question 5, behaviour of `calendarView/delta` on them). Th
 
 ## Open questions
 
-**Decided 2026-10-26 (maintainer):** v1 stores expanded occurrences without `Recurrence` (#2); window -3/+13 months (#3);
+**Decided 2026-10-26 (maintainer):** The first release stores expanded occurrences without `Recurrence` (#2); window -3/+13 months (#3);
 declined meetings are shown as `Cancelled` (#4); `RetryAfter` on `SourceUnavailableException` (#8, done). Shared calendars
-and the Windows broker stay out of v1. **Also 2026-10-26:** work accounts dropped for now, and no registration is required by the code: the client id
+and the Windows broker stay out of scope. **Also 2026-10-26:** work accounts dropped for now, and no registration is required by the code: the client id
 is configuration (#1 below). Microsoft still requires *some* registration; see [Application (client) id](#application-client-id).
 
 | # | Question | Status |
@@ -417,6 +417,6 @@ is configuration (#1 below). Microsoft still requires *some* registration; see [
 | 3 | Window size | -3/+13 months, rolled when under 9 months remain; a setting only if users ask |
 | 4 | Declined meetings | `Cancelled` |
 | 5 | Do birthday and holiday calendars support `calendarView/delta`? | Open; needs a live account. Holiday events were reported without a subject in the delta reply (#67), worked around with a per-event read. If delta is not supported at all, fall back to a full read of the window and diff locally |
-| 6 | Shared calendars from other users (`Calendars.Read.Shared`) | Not in v1 |
+| 6 | Shared calendars from other users (`Calendars.Read.Shared`) | Not included |
 | 7 | Windows broker (WAM) for single sign-on | Later, optional |
 | 8 | `RetryAfter` on `SourceUnavailableException` | Done |

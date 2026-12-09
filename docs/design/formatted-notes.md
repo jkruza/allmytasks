@@ -4,7 +4,7 @@ Providers send task notes and event descriptions as plain text, Markdown or HTML
 rarely say which. The details pane used to show all of them as raw text, so a Jira or
 GitHub description full of `**bold**` and `<p>` was hard to read. This doc covers how the
 app detects the format and shows basic formatting, without ever running anything from the
-note. It is version 1 and stays read-only.
+note. It stays read-only.
 
 ## Goals
 

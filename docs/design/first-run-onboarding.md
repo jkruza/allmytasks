@@ -1,6 +1,6 @@
 # First-run onboarding and empty states
 
-Tracked in [#135](https://github.com/jkruza/allmytasks/issues/135). **Status: implemented, version 1.**
+Tracked in [#135](https://github.com/jkruza/allmytasks/issues/135). **Status: implemented.**
 
 ## Goal
 

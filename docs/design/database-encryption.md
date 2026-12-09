@@ -1,13 +1,13 @@
 # Optional encryption of the local database
 
-Tracked in [#144](https://github.com/jkruza/allmytasks/issues/144). **Status: proposed, version 2.**
+Tracked in [#144](https://github.com/jkruza/allmytasks/issues/144). **Status: proposed.**
 
 ## Goal
 
 Cached events and tasks (titles, notes, attendees) sit in an SQLite file readable by anyone who can read the
 user's profile folder. Credentials are already kept out of it ([storage-and-sync.md](storage-and-sync.md#credentials)).
-The roadmap lists "Encrypt database at rest?" as open question 5 with the answer "not in version 1; document it".
-This is the version 2 follow-up: an opt-in.
+The roadmap lists "Encrypt database at rest?" as open question 5 with the answer "not included; document it".
+This is the follow-up: an opt-in.
 
 ## What it protects against, and what it does not
 

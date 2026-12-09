@@ -1,7 +1,7 @@
 # About dialog
 
 An **About** page in Settings that says what is running: the version, where the project lives, and
-whether this build carries built-in OAuth clients. Version 1, read-only, no network access. Implemented.
+whether this build carries built-in OAuth clients. The first release, read-only, no network access. Implemented.
 
 ## Goals
 

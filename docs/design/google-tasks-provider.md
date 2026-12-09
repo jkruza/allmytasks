@@ -7,12 +7,12 @@ Kind: `google`.
 
 Tracking issue: [#26](https://github.com/jkruza/allmytasks/issues/26).
 
-Status: implemented read-only, together with Google Calendar (see [Implementation notes](#implementation-notes)). v1 is read-only, like every other provider
+Status: implemented read-only, together with Google Calendar (see [Implementation notes](#implementation-notes)). The first release is read-only, like every other provider
 (see [providers.md](providers.md#write-support-later)).
 
 ## Scope
 
-In v1:
+Included:
 
 - Sign in with a Google account (personal Gmail or Workspace) through the OAuth 2.0
   installed-app flow.
@@ -20,7 +20,7 @@ In v1:
 - Sync tasks per list, incrementally, including completed tasks and deletions.
 - Subtasks (`ParentKey`), notes, due date, completion time, link to the task in Google.
 
-Not in v1 (so absence is a decision, not a bug):
+Not included (so absence is a decision, not a bug):
 
 - Writing (create, edit, complete, move, delete). Needs the read-write scope; see
   [Scopes](#scopes).
@@ -103,11 +103,11 @@ and testers, and describe "bring your own client id" (config values `Google:Clie
 
 | Scope | Used for | When |
 | --- | --- | --- |
-| `https://www.googleapis.com/auth/tasks.readonly` | Read lists and tasks | v1 |
+| `https://www.googleapis.com/auth/tasks.readonly` | Read lists and tasks | yes |
 | `https://www.googleapis.com/auth/tasks` | Create, update, complete, delete | Only when write support lands; requested then, via incremental authorisation |
-| `openid email profile` | Name the account (`DisplayName`) and tell two accounts apart | v1 |
+| `openid email profile` | Name the account (`DisplayName`) and tell two accounts apart | yes |
 
-Least privilege: v1 requests read-only. Asking for write access "to be ready" would show a
+Least privilege: The first release requests read-only. Asking for write access "to be ready" would show a
 scarier consent screen for something the app does not do yet.
 
 ### Token storage
@@ -241,7 +241,7 @@ Why these choices:
 | `id` | `Id` |
 | `title` | `DisplayName` |
 | (none) | `Color` = null; the user can set a local override |
-| (always) | `Kind` = tasks, `IsReadOnly` = true in v1 |
+| (always) | `Kind` = tasks, `IsReadOnly` = true for now |
 
 The default list is the one whose `id` the API returns first or whose title is the
 account's default, but the API does not flag it, so the provider does not try to detect it.
@@ -263,7 +263,7 @@ without a manual refresh. `list.updated` is not used as a cursor.
 | `parent` | `ParentKey` (same source and list) |
 | `webViewLink` | `Url` (fallback: `selfLink` is an API URL and is **not** used) |
 | `updated` | `LastModified` |
-| `links[]` (email, Docs) | not modelled in v1; kept in the raw payload |
+| `links[]` (email, Docs) | not modelled for now; kept in the raw payload |
 | `hidden` | not a status; hidden tasks are completed tasks the user cleared. Still mapped as `Completed` |
 | `deleted` | removal via `DeletedItemIds` |
 | `position` | not modelled; ordering is a view concern |
@@ -299,7 +299,7 @@ the same source and list. Edge cases handled and tested:
 
 Completed tasks sync (they feed "completed" filters in [views.md](views.md#all-tasks)).
 Large histories are common (years of completed items), so the first sync can be many pages.
-v1 syncs everything; if that proves slow, a `completedMin`-style cut-off (the API supports
+The first release syncs everything; if that proves slow, a `completedMin`-style cut-off (the API supports
 `completedMin`) can be added as a documented setting without changing the model.
 
 ## Errors and per-item problems
@@ -407,13 +407,13 @@ design that is not task-specific are in the
 
 ## Open questions
 
-**Decided 2026-10-26 (maintainer):** the leanings below are accepted: one `google` source per account for Tasks and Calendar, shared `GoogleAuth` classes in `AllMyTasks.Providers.Google`, and all completed tasks synced in v1. Jarek owns the Google Cloud project and verification (see the Google Calendar design).
+**Decided 2026-10-26 (maintainer):** the leanings below are accepted: one `google` source per account for Tasks and Calendar, shared `GoogleAuth` classes in `AllMyTasks.Providers.Google`, and all completed tasks synced for now. Jarek owns the Google Cloud project and verification (see the Google Calendar design).
 
 | Question | Leaning |
 | --- | --- |
 | One `google` source per account for Tasks and Calendar, or two separate source kinds? | One source (above). Needs agreement with the Google Calendar design. |
 | Where do the shared `GoogleAuth` classes live? | `AllMyTasks.Providers.Google`; Microsoft providers get their own project and may share a generic loopback/PKCE helper in Core |
-| Sync completed tasks older than N months? | Sync all in v1; revisit on evidence |
+| Sync completed tasks older than N months? | Sync all for now; revisit on evidence |
 | Does Google ever deliver tasks with a due time through the API? | Treated as date-only; confirm against a live account while implementing |
 | Which scopes does Google classify as sensitive, and how long does verification take? | Check with the Google Cloud console before choosing a release date |
 | Android/iOS-only "Tasks assigned to me" from Chat/Docs: do they appear in `tasks.list`? | Assume yes as ordinary tasks; verify |

@@ -20,7 +20,7 @@ day, which is what makes this worth building.
 
 - Reminders when the app is not running. If it is not running there is nothing to fire; the settings page says so and
   points to launch at login.
-- Syncing provider reminders (`VALARM`, Google `reminders`, Outlook `reminderMinutesBeforeStart`) into the app. v1
+- Syncing provider reminders (`VALARM`, Google `reminders`, Outlook `reminderMinutesBeforeStart`) into the app. The first release
   uses the app's own settings for every item. Reading per-event provider reminders is a possible later addition.
 - Sounds, mobile or e-mail notifications, per-item custom reminders created in the app.
 - Reminders for all-day events (see open questions).
@@ -179,7 +179,7 @@ in-app window's position and stacking on each OS, and the Settings section. Thes
 
 | # | Question | Proposal |
 | --- | --- | --- |
-| 1 | Reminders for all-day events (for example a birthday)? | Not in v1; a later "evening before" option |
-| 2 | Honour provider reminders per event? | Not in v1 |
-| 3 | Per-collection reminder switch? | Not in v1; hiding a collection already silences it |
+| 1 | Reminders for all-day events (for example a birthday)? | Not included; a later "evening before" option |
+| 2 | Honour provider reminders per event? | Not included |
+| 3 | Per-collection reminder switch? | Not included; hiding a collection already silences it |
 | 4 | Build a Windows/macOS notification path before the installers exist? | Core, scheduler, Linux and the in-app fallback first; Windows and macOS adapters land with the packaging issues. Done as proposed |

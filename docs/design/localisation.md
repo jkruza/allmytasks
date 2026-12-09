@@ -1,6 +1,6 @@
 # UI localisation
 
-Tracked in [#143](https://github.com/jkruza/allmytasks/issues/143). **Status: proposed, version 2.**
+Tracked in [#143](https://github.com/jkruza/allmytasks/issues/143). **Status: proposed.**
 
 ## Goal
 
