@@ -14,7 +14,7 @@ implementation differs from the original design, the text below says so under "I
 
 ## Scope
 
-In v1:
+Included:
 
 - Add an account by pasting a Todoist **API token**.
 - Every non-archived, non-deleted project (including Inbox and shared projects) becomes a
@@ -24,7 +24,7 @@ In v1:
 - Tasks completed since the last sync appear as `Completed` until the next full resync.
 - Incremental refresh with the Sync API's `sync_token`.
 
-Not in v1 (documented so absence is a decision, not a bug):
+Not included (documented so absence is a decision, not a bug):
 
 - Writing back.
 - OAuth sign-in (see [Authentication](#authentication)).
@@ -35,7 +35,7 @@ Not in v1 (documented so absence is a decision, not a bug):
 
 ## Authentication
 
-Todoist offers a personal API token (Settings, Integrations, Developer) and OAuth 2. v1
+Todoist offers a personal API token (Settings, Integrations, Developer) and OAuth 2. The first release
 uses the token.
 
 | | Personal token | OAuth |
@@ -180,7 +180,7 @@ Monday`), not RRULE, and a recurring task carries only its **next** occurrence a
 completing it moves `due` forward. Converting free text to RFC 5545 is lossy and locale
 dependent, and a wrong rule would put phantom occurrences on the calendar views.
 
-v1 therefore sets `Recurrence = null`. The task appears once, at its next due date, which
+The first release therefore sets `Recurrence = null`. The task appears once, at its next due date, which
 is what Todoist's own Today and Upcoming show for the near term. `due.string` stays in the
 raw payload so it is not lost. Showing "Repeats: every other Monday" in the details pane
 needs a small additive model field, which is an [open question](#open-questions).
@@ -267,7 +267,7 @@ from a live account (2026-11-05) without recording each point marked *assumed*. 
 
 ## Open questions
 
-**Decided 2026-10-26 (maintainer):** v1 stays with personal API tokens only; OAuth is not pursued for now. Until the maintainer says otherwise, the other items default to out of v1: no recently completed tasks, no `RecurrenceText`, no section names, and project favourite/order does not affect sorting. Each can be reopened with its own issue.
+**Decided 2026-10-26 (maintainer):** The first release stays with personal API tokens only; OAuth is not pursued for now. Until the maintainer says otherwise, the other items default to out of scope: no recently completed tasks, no `RecurrenceText`, no section names, and project favourite/order does not affect sorting. Each can be reopened with its own issue.
 
 - Show recently completed tasks (for example "done today")? Needs either keeping
   completed items across full resyncs or calling Todoist's completed-tasks endpoint.

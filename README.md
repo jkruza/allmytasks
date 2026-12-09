@@ -10,20 +10,20 @@ Todoist, Outlook, Google, Jira, GitHub and GitLab; this app only looks. Built wi
 **Status:** early, and read-only. Working today: iCalendar feeds, CalDAV calendars, Todoist tasks
 (add one with a Todoist API token), personal Microsoft accounts (Outlook calendar and Microsoft To Do) and Google
 accounts (Google Calendar and Google Tasks), Jira Cloud (issues assigned to you, with an API token) and GitHub (issues and pull requests assigned to you or awaiting your review, with a personal access token). The Microsoft, Google, Todoist, GitHub, Jira and GitLab providers have been tried on real accounts. GitLab (gitlab.com or self-managed; issues and merge requests assigned to you or awaiting your review, with a personal access token) is in too; the Inbox view is built, see the [roadmap](docs/design/roadmap.md).
-Todoist tasks can also be completed and reopened from the app once you switch on "Allow All My Tasks to change tasks in Todoist (preview)" for that source. That is an early preview of version 2 write support, off by default, and not yet verified against a live account.
+Todoist tasks can also be completed and reopened from the app once you switch on "Allow All My Tasks to change tasks in Todoist (preview)" for that source. That is an early preview of write support, off by default, and not yet verified against a live account.
 
 ## Roadmap
 
-- **Version 1 (read-only overview):** a general framework; Todoist, Microsoft Outlook / To Do, Google Calendar /
+- **Built (read-only overview):** a general framework; Todoist, Microsoft Outlook / To Do, Google Calendar /
   Tasks, Jira, GitHub and GitLab; views: calendar grids (day, week, month), Upcoming, All tasks and Inbox (tasks
   without a date).
-- **Version 2:** more services (to be chosen), and write support for completing tasks, changing task dates and
-  rescheduling events.
-- **Further research:** runtime plug-in support, MCP support, and AI summaries and planning with local models.
+- **Planned:** more services (to be chosen), and write support for completing tasks, changing task dates and
+  rescheduling events; an in-app sign-in button.
+- **Research (not scheduled):** Windows code signing, macOS packaging, Microsoft work and school accounts, runtime plug-in support, MCP support, and AI summaries and planning with local models.
 
-Also in version 1: a first-run welcome and checklist, overlap highlighting, one entry for the same event from two
+Also built: a first-run welcome and checklist, overlap highlighting, one entry for the same event from two
 sources, per-source diagnostics, an optional update check, a seven-day workload strip in Upcoming and an About page in Settings (version, links, built-in sign-in clients). Further ideas
-(compact window, command palette, localisation, database encryption for version 2) are designed but not built; they are
+(compact window, command palette, localisation, database encryption) are designed but not built; they are
 listed in the roadmap.
 
 Details: [product scope](docs/design/product-scope.md) and [roadmap](docs/design/roadmap.md).

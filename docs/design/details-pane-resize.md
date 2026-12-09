@@ -1,6 +1,6 @@
 # Resizable details pane
 
-Issue: [#124](https://github.com/jkruza/allmytasks/issues/124). Version 1. Builds on
+Issue: [#124](https://github.com/jkruza/allmytasks/issues/124). Builds on
 [details-pane.md](details-pane.md).
 
 ## Problem

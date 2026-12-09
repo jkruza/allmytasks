@@ -2,7 +2,7 @@
 
 Design for **All My Tasks**: one desktop app that shows calendars and tasks from many
 providers in a single read-only overview, stored locally, with no backend of our own.
-Start with [product-scope.md](product-scope.md) for the goal and the version 1 / version 2 / research split.
+Start with [product-scope.md](product-scope.md) for the goal and the built / planned / research split.
 
 These docs describe the intended design. They are not a spec of what exists today; the
 [roadmap](roadmap.md) says what is built and in which order. When code and docs disagree,
@@ -42,37 +42,37 @@ fix whichever is wrong in the same pull request.
 | [formatted-notes.md](formatted-notes.md) | Detecting Markdown and HTML in notes and descriptions and showing basic formatting safely: whitelist, comments hidden, no scripts or iframes, Markdig and AngleSharp |
 | [task-details.md](task-details.md) | Read-only details of a clicked task: fields, subtasks, where the data comes from |
 | [settings.md](settings.md) | Settings dialog, persistence of app preferences, week start |
-| [about-dialog.md](about-dialog.md) | About page in Settings (v1, implemented): version, site and GitHub links, whether the build has built-in OAuth client IDs (never the values) |
+| [about-dialog.md](about-dialog.md) | About page in Settings (the first release, implemented): version, site and GitHub links, whether the build has built-in OAuth client IDs (never the values) |
 | [settings-layout.md](settings-layout.md) | Settings dialog layout: side navigation with four pages instead of one long column |
 | [ci-docs-only-changes.md](ci-docs-only-changes.md) | How CI skips build and test for docs-only changes while required checks still report |
 | [verified-commits.md](verified-commits.md) | Signed commits on main: squash-only merges, Claude branch commits stay unsigned, SSH signing for Jarek |
 | [project-site.md](project-site.md) | The static project page published on GitHub Pages and how it is deployed |
 | [site-downloads.md](site-downloads.md) | The download section of the site, filled from the latest release and prerelease at deploy time |
-| [product-scope.md](product-scope.md) | The goal (a read-only overview), version 1 and 2 goals, research topics |
-| [jira-provider.md](jira-provider.md) | Jira Cloud issues assigned to me (implemented, version 1; not yet tried on a live site) |
-| [github-provider.md](github-provider.md) | GitHub issues and pull requests assigned to me or awaiting review (implemented read-only, version 1) |
-| [gitlab-provider.md](gitlab-provider.md) | GitLab issues and merge requests, gitlab.com and self-managed (implemented, version 1; not yet tried on a live instance) |
+| [product-scope.md](product-scope.md) | The goal (a read-only overview), what is built, planned and being researched |
+| [jira-provider.md](jira-provider.md) | Jira Cloud issues assigned to me (implemented; not yet tried on a live site) |
+| [github-provider.md](github-provider.md) | GitHub issues and pull requests assigned to me or awaiting review (implemented, read-only) |
+| [gitlab-provider.md](gitlab-provider.md) | GitLab issues and merge requests, gitlab.com and self-managed (implemented; not yet tried on a live instance) |
 | [hidden-links.md](hidden-links.md) | Details pane shows links as an Open link button with the address as tooltip, not as text |
-| [inbox-view.md](inbox-view.md) | Inbox view of tasks without a date (implemented, version 1) |
-| [write-support.md](write-support.md) | Version 2: complete tasks, change dates, reschedule events; how the Todoist preview fits |
+| [inbox-view.md](inbox-view.md) | Inbox view of tasks without a date (implemented) |
+| [write-support.md](write-support.md) | Planned: complete tasks, change dates, reschedule events; how the Todoist preview fits |
 | [research.md](research.md) | Unscheduled topics: runtime plug-ins, MCP support, local-model AI summaries |
-| [first-run-onboarding.md](first-run-onboarding.md) | Implemented (v1): welcome state, guided add-source, first-sync checklist |
-| [conflict-highlight.md](conflict-highlight.md) | Implemented (v1): mark overlapping events across calendars |
-| [duplicate-detection.md](duplicate-detection.md) | Implemented (v1, events; tasks first cut): show one entry for the same meeting or issue from two sources |
-| [source-diagnostics.md](source-diagnostics.md) | Implemented (v1): per-source health details and a secret-free copyable report |
-| [update-check.md](update-check.md) | Implemented (v1): opt-out, notify-only check for a new release |
-| [workload-glance.md](workload-glance.md) | Implemented (v1): meeting hours and tasks due per day for the coming week |
-| [compact-upcoming-window.md](compact-upcoming-window.md) | Proposed (v2): small window with the next entries |
-| [command-palette.md](command-palette.md) | Proposed (v2): Ctrl+K jump to dates, views, filters, sources and items |
-| [localisation.md](localisation.md) | Proposed (v2): UI strings in resources, Polish first |
-| [database-encryption.md](database-encryption.md) | Proposed (v2): opt-in encryption of the local cache |
+| [first-run-onboarding.md](first-run-onboarding.md) | Implemented: welcome state, guided add-source, first-sync checklist |
+| [conflict-highlight.md](conflict-highlight.md) | Implemented: mark overlapping events across calendars |
+| [duplicate-detection.md](duplicate-detection.md) | Implemented (events; tasks first cut): show one entry for the same meeting or issue from two sources |
+| [source-diagnostics.md](source-diagnostics.md) | Implemented: per-source health details and a secret-free copyable report |
+| [update-check.md](update-check.md) | Implemented: opt-out, notify-only check for a new release |
+| [workload-glance.md](workload-glance.md) | Implemented: meeting hours and tasks due per day for the coming week |
+| [compact-upcoming-window.md](compact-upcoming-window.md) | Proposed: small window with the next entries |
+| [command-palette.md](command-palette.md) | Proposed: Ctrl+K jump to dates, views, filters, sources and items |
+| [localisation.md](localisation.md) | Proposed: UI strings in resources, Polish first |
+| [database-encryption.md](database-encryption.md) | Proposed: opt-in encryption of the local cache |
 | [roadmap.md](roadmap.md) | Milestones and open questions |
 
 ## Goals
 
 - One **common model** for calendar events and one for tasks, whatever the provider.
 - A **read-only overview**: see tasks and events from many sources in one place to get a
-  better picture of the work to be done. Changing things is version 2, narrowly
+  better picture of the work to be done. Changing things is a planned, narrow addition
   ([write-support.md](write-support.md)).
 - A **provider interface** so adding Todoist, Google, Microsoft, Jira, GitHub, GitLab or CalDAV does not touch
   views or storage.
@@ -84,8 +84,8 @@ fix whichever is wrong in the same pull request.
 
 ## Non-goals (for now)
 
-- Writing back to providers (create, edit, delete, complete). Version 1 is a read-only overview.
-  Version 2 adds only completing tasks, changing task dates and rescheduling events
+- Writing back to providers (create, edit, delete, complete). The app is a read-only overview.
+  Write support will add only completing tasks, changing task dates and rescheduling events
   ([write-support.md](write-support.md)); the design leaves room for it, see
   [providers.md](providers.md#write-support-later). Todoist completion, built earlier, stays as an
   opt-in preview.
@@ -94,7 +94,7 @@ fix whichever is wrong in the same pull request.
 - Sync between a user's own devices.
 - Attendee management, invitations, free/busy scheduling.
 - Mobile or web builds.
-- Reminders and notifications: added alongside v1, see [reminders.md](reminders.md).
+- Reminders and notifications: added alongside the first release, see [reminders.md](reminders.md).
 - Runtime plug-ins, MCP support and AI features: research only, see [research.md](research.md).
 
 ## Decision log
@@ -116,6 +116,7 @@ and the doc it points to.
 | 10 | First provider handles both plain `.ics` URLs and CalDAV | `.ics` is the simplest useful thing; CalDAV reuses the same parsing | [ical-caldav-provider.md](ical-caldav-provider.md) |
 | 11 | Week start is Sunday or Monday, default follows the OS culture (Monday when the culture starts elsewhere) | Right for most users on first run; two options is all that was asked for | [settings.md](settings.md#week-start) |
 | 12 | Details of a clicked entry open in a docked right pane, not a popover or dialog; one host shows any kind of details | Same behaviour in every view, no window ownership issues, room for long text | [details-pane.md](details-pane.md) |
-| 13 | The product is a read-only overview of tasks and events. Version 1: framework, Todoist, Microsoft, Google, Jira, GitHub, GitLab, and the calendar grids, Upcoming, All tasks and Inbox views. Version 2: more services and write support limited to completing tasks, changing task dates and rescheduling events | Jarek, 2026-11-01. Seeing everything in one place is the value; writing multiplies risk and conflict handling | [product-scope.md](product-scope.md), [write-support.md](write-support.md) |
-| 14 | Todoist completion (built before decision 13) is kept as an opt-in, off-by-default preview of version 2, not extended to other providers until version 2 | Keeps the proven write path without widening version 1 | [write-support.md](write-support.md#todoist-completion-today) |
-| 15 | Version 1 provider and Inbox questions settled: Jira, GitHub and GitLab stay with the proposals in their docs (no extra JQL, no Enterprise/Server, repository-only grouping); GitLab review requests are shown in version 1, other To-Do items later; start-date-only tasks count as undated in the Inbox | Jarek, 2026-11-01. Keeps the first cut small while covering review work | [jira-provider.md](jira-provider.md), [github-provider.md](github-provider.md), [gitlab-provider.md](gitlab-provider.md), [inbox-view.md](inbox-view.md) |
+| 13 | The product is a read-only overview of tasks and events. Built: framework, Todoist, Microsoft, Google, Jira, GitHub, GitLab, and the calendar grids, Upcoming, All tasks and Inbox views. Planned: more services and write support limited to completing tasks, changing task dates and rescheduling events | Jarek, 2026-11-01. Seeing everything in one place is the value; writing multiplies risk and conflict handling | [product-scope.md](product-scope.md), [write-support.md](write-support.md) |
+| 14 | Todoist completion (built before decision 13) is kept as an opt-in, off-by-default preview of write support, not extended to other providers until write support is started | Keeps the proven write path without widening version 1 | [write-support.md](write-support.md#todoist-completion-today) |
+| 15 | Provider and Inbox questions settled: Jira, GitHub and GitLab stay with the proposals in their docs (no extra JQL, no Enterprise/Server, repository-only grouping); GitLab review requests are shown for now, other To-Do items later; start-date-only tasks count as undated in the Inbox | Jarek, 2026-11-01. Keeps the first cut small while covering review work | [jira-provider.md](jira-provider.md), [github-provider.md](github-provider.md), [gitlab-provider.md](gitlab-provider.md), [inbox-view.md](inbox-view.md) |
+| 16 | No more version 1 / version 2 split. Items are built, planned or research; GitHub `v1` / `v2` labels and milestones and the "Version 2:" / "Research:" issue-title prefixes are dropped. Windows code signing moves to research | Jarek, 2026-12-09. Version numbers promised a schedule the project does not have; labels say enough | [product-scope.md](product-scope.md) |

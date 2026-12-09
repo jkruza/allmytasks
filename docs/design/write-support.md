@@ -1,12 +1,12 @@
-# Write support (version 2)
+# Write support (planned)
 
 Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: partly built (Todoist completion
-only); the rest is a plan for version 2.**
+only); the rest is a plan.**
 
-Version 1 is a read-only overview ([product-scope.md](product-scope.md)). Version 2 adds a small, careful set of
+The app is a read-only overview ([product-scope.md](product-scope.md)). Write support adds a small, careful set of
 writes so that the things you do right after looking at the overview can be done without leaving it.
 
-## Scope of version 2 writes
+## Scope of writes
 
 Exactly three actions, nothing more:
 
@@ -38,7 +38,7 @@ invitations, changing attendees. If one of these is wanted later it needs its ow
 | Todoist | Built (preview) | Planned | n/a | Recurring tasks: change the date of this occurrence only, never rewrite the recurrence text |
 | Google Tasks / Calendar | Planned | Planned | Planned | Needs the broader scope; the project OAuth client must cover it |
 | Microsoft To Do / Outlook | Planned | Planned | Planned | `Tasks.ReadWrite`, `Calendars.ReadWrite`; only events the user organises can be moved |
-| Jira, GitHub, GitLab | Open question | Jira `duedate`, GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only in version 2 and need their own proposal |
+| Jira, GitHub, GitLab | Open question | Jira `duedate`, GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
 | iCalendar feed | n/a (feeds are read-only) | n/a | n/a | |
 | CalDAV | n/a | n/a | Possible | `PUT` with `If-Match`; VTODO is not read yet |
 
@@ -48,16 +48,16 @@ Completing and reopening Todoist tasks ([#54](https://github.com/jkruza/allmytas
 [complete-tasks.md](complete-tasks.md)) was built before the refocus on a read-only overview. Decision:
 
 - **Keep it**, not delete it. It is the first real use of the write path and the pending-changes queue that
-  every version 2 write needs, and it is opt-in and off by default.
-- **Present it as a preview of version 2**, not a version 1 feature. README, site and `complete-tasks.md` say so.
-  Version 1 documentation describes the app as read-only unless a source's "Allow changes" is switched on.
-- **No extension in version 1**: no completion for other providers and no new write actions until version 2 starts.
+  every write needs, and it is opt-in and off by default.
+- **Present it as a preview of write support**, not a finished feature. README, site and `complete-tasks.md` say so.
+  the first release documentation describes the app as read-only unless a source's "Allow changes" is switched on.
+- **No extension for now**: no completion for other providers and no new write actions until write support starts.
 
-Decided 2026-11-01: the option is labelled "(preview)" in the app, and its help text says it previews a version 2 feature.
+Decided 2026-11-01: the option is labelled "(preview)" in the app, and its help text says it previews write support.
 
 ## More services
 
-Version 2 also adds more services, still to be chosen. Candidates raised so far, only as input to that decision:
+Planned work also includes more services, still to be chosen. Candidates raised so far, only as input to that decision:
 Microsoft work and school accounts (already deferred), Linear, Asana, Trello, Notion, Apple Reminders, TickTick,
 Azure DevOps, Bitbucket, Basecamp. Choose by user demand and by whether the API has a usable delta feed and a
 sign-in the app can handle without a project-owned secret.

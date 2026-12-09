@@ -140,7 +140,7 @@ on the source status.
 
 ## Write support (later)
 
-Version 1 is a read-only overview; version 2 adds a narrow set of writes ([write-support.md](write-support.md)). Read-only v1 does not block writing. When added, writing is separate interfaces so a
+The app is a read-only overview; write support will add a narrow set of writes ([write-support.md](write-support.md)). Being read-only does not block writing. When added, writing is separate interfaces so a
 read-only source simply does not implement them:
 
 ```csharp
@@ -159,7 +159,7 @@ The task one exists now, with only what completing needs:
 that is read-only, or whose owner did not allow changes, does not implement it. Only Todoist does so far; see
 [complete-tasks.md](complete-tasks.md). The create/update/delete interfaces for events and tasks are still future work.
 
-What v1 does now to keep this open: items keep the provider's raw payload and version tag
+What the first release does now to keep this open: items keep the provider's raw payload and version tag
 (ETag / `LastModified`); `Collection.IsReadOnly` exists; the store has room for a pending
 changes queue. Conflict handling is a decision for that milestone.
 
@@ -167,7 +167,7 @@ changes queue. Conflict handling is a decision for that milestone.
 
 The app's composition root registers each `ISourceFactory`. Sources are loaded from the
 database at startup and created through their factory. There is no reflection or plugin
-loading in v1: providers are compiled in. Third-party plugins are a non-goal until the
+loading for now: providers are compiled in. Third-party plugins are a non-goal until the
 interfaces have survived at least two real providers.
 
 ## Provider checklist

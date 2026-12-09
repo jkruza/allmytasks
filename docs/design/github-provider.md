@@ -7,7 +7,7 @@ Where the code differs from the design, [Implementation notes](#implementation-n
 
 ## Scope
 
-In version 1:
+Included:
 
 - **github.com**.
 - Two kinds of work item, both shown as tasks:
@@ -65,8 +65,8 @@ displayed as plain text only.
 
 Decided by Jarek, 2026-11-01. The proposals of the earlier open questions are accepted:
 
-- Version 1 shows items assigned to me and review requests only; issues I created or am mentioned in are not included.
-- GitHub Enterprise Server is not in version 1.
+- the first release shows items assigned to me and review requests only; issues I created or am mentioned in are not included.
+- GitHub Enterprise Server is not included.
 - Items are grouped by repository only.
 
 ## Future refinements

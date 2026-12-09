@@ -1,6 +1,6 @@
 # Workload glance
 
-Tracked in [#140](https://github.com/jkruza/allmytasks/issues/140). **Status: implemented, version 1.**
+Tracked in [#140](https://github.com/jkruza/allmytasks/issues/140). **Status: implemented.**
 
 ## Goal
 

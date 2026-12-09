@@ -1,14 +1,26 @@
 # Research topics
 
 Ideas that are interesting but not scheduled. They are written down so they are not lost and so they do not
-quietly shape version 1 or 2. A topic becomes a design doc and a milestone only when a decision says so.
+quietly shape the planned work. A topic becomes a design doc and a milestone only when a decision says so.
 Each has a tracking issue for discussion.
+
+## Windows code signing
+
+[#115](https://github.com/jkruza/allmytasks/issues/115). Today the MSI is unsigned, so Windows SmartScreen warns on
+first run. The options (SignPath Foundation, a Certum open-source certificate, others), their conditions and costs,
+and the open question of how the release job would sign are in [packaging.md](packaging.md#windows). It needs
+maintainer decisions and accounts, so it is research until one is chosen.
+
+## Other research items
+
+- macOS packaging, signing and notarization: [#59](https://github.com/jkruza/allmytasks/issues/59), [packaging.md](packaging.md).
+- Microsoft work and school accounts: [#118](https://github.com/jkruza/allmytasks/issues/118), [microsoft-work-accounts.md](microsoft-work-accounts.md).
 
 ## Runtime plug-ins
 
 [#76](https://github.com/jkruza/allmytasks/issues/76). Today providers are compiled in
 ([providers.md](providers.md#registering-providers)), and third-party plug-ins are a stated non-goal until the
-interfaces have survived several real providers. Jira, GitHub and GitLab in version 1 will test that.
+interfaces have survived several real providers. Jira, GitHub and GitLab will test that.
 
 Questions:
 
@@ -34,7 +46,7 @@ Questions:
   transport only. A client role (the app calling other MCP servers as providers) is a separate, later question.
 - Local-only transport and how a client is authorised, so another program on the machine cannot read the data silently.
 - Explicit user consent, a visible on/off switch, and what is never exposed (secrets, raw provider payloads).
-- Does it fit "read-only overview"? Yes as long as it stays read-only; write tools belong to version 2 rules.
+- Does it fit "read-only overview"? Yes as long as it stays read-only; write tools follow the write-support rules.
 
 ## AI summaries and planning with local models
 

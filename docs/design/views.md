@@ -74,7 +74,7 @@ Behaviour:
 - "Now" marker between past and upcoming entries when viewing today.
 - Past entries of today are dimmed, not hidden.
 - Entry shows: time range (or "All day"), title, collection colour, location if present,
-  and a source badge. Tasks show a checkbox glyph (display only in read-only v1).
+  and a source badge. Tasks show a checkbox glyph (display only in read-only the first release).
 - Empty state: a quiet "Nothing planned" with the next entry's date if there is one.
 
 Core type: `DayAgenda(DateOnly Date, IReadOnlyList<AgendaEntry> AllDay, IReadOnlyList<AgendaEntry> Timed, IReadOnlyList<AgendaEntry> Overdue)`.
@@ -185,7 +185,7 @@ filters re-run on every keystroke, so the view model debounces them and the serv
 supports cancellation.
 
 Filter, sort and grouping state is remembered between sessions. Saved/named filters are a
-possible later addition, not v1.
+possible later addition, not the first release.
 
 The calendar views' "show tasks" toggle and this view's filters are separate: the shared
 calendar filter only controls which collections and item kinds appear on the calendar.

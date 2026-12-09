@@ -9,11 +9,11 @@ source that share one parser:
 | `caldav` | Server URL (or account root) + username + password/app password | WebDAV/CalDAV over HTTP |
 
 CalDAV is WebDAV with calendar extensions, so "iCal/WebDAV" is delivered as the pair
-above. Read-only in v1: no `PUT`, `DELETE` or `POST`, and `Collection.IsReadOnly = true`.
+above. Read-only for now: no `PUT`, `DELETE` or `POST`, and `Collection.IsReadOnly = true`.
 
 ## Scope
 
-In v1:
+Included:
 
 - Subscribe to `.ics` URLs; `webcal://` is treated as `https://`.
 - CalDAV discovery from a server URL, listing calendars, syncing `VEVENT`s.
@@ -22,7 +22,7 @@ In v1:
 - HTTP Basic auth over TLS (covers app-password setups: Nextcloud, Fastmail, iCloud, Radicale,
   Synology).
 
-Not in v1 (documented so absence is a decision, not a bug):
+Not included (documented so absence is a decision, not a bug):
 
 - `VTODO` tasks from CalDAV (the model supports it; add after events are solid).
 - OAuth-based CalDAV (Google CalDAV requires OAuth). Google users use the secret `.ics`
@@ -59,7 +59,7 @@ Given the URL the user entered:
    `calendar`, reading `displayname`, `calendar-color` (Apple extension, optional),
    `supported-calendar-component-set`, `getctag`/`sync-token`.
 4. If the entered URL fails and looks like a bare domain, try `/.well-known/caldav`.
-   DNS SRV lookup is out of scope for v1.
+   DNS SRV lookup is out of scope for now.
 
 Each calendar collection supporting `VEVENT` becomes a `Collection`. The user can hide
 collections; hidden ones are not synced.
@@ -76,7 +76,7 @@ collections; hidden ones are not synced.
 3. **Full `calendar-query` REPORT** as last resort, returned as a full snapshot.
 
 Time-range filtering (fetch only e.g. -1 month to +12 months) is an optimisation for huge
-calendars, not a correctness feature. v1 syncs everything the server returns; recurring
+calendars, not a correctness feature. The first release syncs everything the server returns; recurring
 series make a time range query unreliable on some servers anyway. Revisit if it proves
 slow.
 
@@ -88,7 +88,7 @@ throw `SyncStateExpiredException`.
 - Basic auth, sent only over `https`. `http` URLs are refused unless the user explicitly
   ticks "allow insecure connection" for a source (stored per source, shown as a warning on
   the source).
-- Platform default certificate validation. No "ignore certificate errors" option in v1; self-signed server
+- Platform default certificate validation. No "ignore certificate errors" option for now; self-signed server
   users can add their CA to the OS trust store.
 - 401 → `SourceAuthException`. 403/404 on a previously known collection → collection
   marked missing, not auto-deleted.

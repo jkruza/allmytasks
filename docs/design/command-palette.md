@@ -1,6 +1,6 @@
 # Command palette
 
-Tracked in [#142](https://github.com/jkruza/allmytasks/issues/142). **Status: proposed, version 2.**
+Tracked in [#142](https://github.com/jkruza/allmytasks/issues/142). **Status: proposed.**
 
 ## Goal
 
@@ -18,7 +18,7 @@ open a saved filter, jump to a source's page, or find an item. It builds on
 - Date parsing is a small Core parser using the OS culture and week start; it accepts only unambiguous forms and
   returns nothing otherwise.
 - Every command is registered with a name, optional keywords and an `ICommand`. Adding a command later (for example
-  "Reschedule", a version 2 write action) needs no change in the palette.
+  "Reschedule", a planned write action) needs no change in the palette.
 - No telemetry and no history beyond "recently used" ordering kept in settings.
 
 ## Accessibility

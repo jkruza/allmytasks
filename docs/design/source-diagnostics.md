@@ -1,6 +1,6 @@
 # Source diagnostics
 
-Tracked in [#138](https://github.com/jkruza/allmytasks/issues/138). **Status: implemented, version 1.**
+Tracked in [#138](https://github.com/jkruza/allmytasks/issues/138). **Status: implemented.**
 
 ## Goal
 

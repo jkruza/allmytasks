@@ -2,7 +2,7 @@
 
 Tracked in [#54](https://github.com/jkruza/allmytasks/issues/54).
 
-**Scope note (2026-11-01):** the product is now a read-only overview and write support is a version 2 goal ([product-scope.md](product-scope.md), [write-support.md](write-support.md)). This feature was built first and stays as an opt-in, off-by-default **preview of version 2**; it will not be extended to other providers before version 2.
+**Scope note (2026-11-01):** the product is now a read-only overview and write support is planned ([product-scope.md](product-scope.md), [write-support.md](write-support.md)). This feature was built first and stays as an opt-in, off-by-default **preview of write support**; it will not be extended to other providers until write support is started.
 
 **Status: implemented** for Todoist. Where the implementation differs from the design below, "Implementation notes" at the end says so. Not yet verified against a live Todoist account (see [Unverified](#unverified)).
 
@@ -70,7 +70,7 @@ so the token itself cannot enforce read-only. The source gets a switch instead:
 
 | Field | Kind | Default | Notes |
 | --- | --- | --- | --- |
-| `allowChanges` | Boolean | off | *Allow All My Tasks to change tasks in Todoist (preview)*; help text says it is a preview of a version 2 feature |
+| `allowChanges` | Boolean | off | *Allow All My Tasks to change tasks in Todoist (preview)*; help text says it is a preview of write support |
 
 Existing sources keep working as before until the user switches it on. While off, the source does not expose
 `IWritableTaskSource` behaviour to the UI (no checkbox). The Security text in the Todoist doc changes from
@@ -198,4 +198,4 @@ To check against a live Todoist account before the docs call this verified:
 | --- | --- | --- |
 | 1 | Opt-in switch per source, or a global "allow changes" setting? | Per source, off by default |
 | 2 | Offer Undo for recurring tasks? | No |
-| 3 | Show the failed-change queue anywhere beyond the row marker? | Not in v1; the source status line is enough |
+| 3 | Show the failed-change queue anywhere beyond the row marker? | Not included; the source status line is enough |

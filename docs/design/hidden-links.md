@@ -1,6 +1,6 @@
 # Hidden raw links in the details pane
 
-Tracked in [#121](https://github.com/jkruza/allmytasks/issues/121). **Status: implemented (version 1).**
+Tracked in [#121](https://github.com/jkruza/allmytasks/issues/121). **Status: implemented.**
 
 ## Goal
 

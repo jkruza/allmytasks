@@ -7,7 +7,7 @@ What the code does where it differs from the first design is under [Implementati
 
 ## Scope
 
-In version 1:
+Included:
 
 - **Jira Cloud** sites (`https://<site>.atlassian.net`).
 - Open issues assigned to the signed-in user: JQL `assignee = currentUser() AND statusCategory != Done`.
@@ -16,7 +16,7 @@ In version 1:
 - Each Jira project that has at least one such issue becomes a `TaskList` collection, named by project key and name.
 - Read-only.
 
-Not in version 1: issues the user only reports or watches (an optional extra JQL per source is a possible later refinement),
+Not included: issues the user only reports or watches (an optional extra JQL per source is a possible later refinement),
 sprints and boards, comments, worklogs, custom fields, Jira Server / Data Center, OAuth sign-in, writing back.
 
 ## Authentication
@@ -27,7 +27,7 @@ sprints and boards, comments, worklogs, custom fields, Jira Server / Data Center
 | Secret kept | The token | A refresh token |
 | Needs a project-owned app | No | Yes, with a client secret |
 
-Version 1 uses the **API token** with HTTP Basic (email and token), the same low-ceremony route as Todoist. It
+The first release uses the **API token** with HTTP Basic (email and token), the same low-ceremony route as Todoist. It
 grants the user's own access, so it can read more than this app needs; the setup text says so. The token goes to
 the OS secret store; site and email are ordinary source settings. OAuth is left for later because Atlassian's
 3LO flow needs a registered app and client secret, which is the same project-level decision as the other OAuth
@@ -42,7 +42,7 @@ providers ([oauth-client-configuration.md](oauth-client-configuration.md)).
   as open, `key in (...)`, in chunks; whatever comes back as Done, or not at all, is closed or removed. Jira has no
   change feed, so this reconciliation is the part to test hardest.
 - Rate limits: honour `Retry-After` on 429 and map it to the standard `SourceException` backoff.
-- Descriptions are Atlassian Document Format (JSON). Version 1 flattens it to plain text and never renders markup.
+- Descriptions are Atlassian Document Format (JSON). The first release flattens it to plain text and never renders markup.
 
 ## Mapping
 
@@ -71,8 +71,8 @@ Fixture JSON from the documentation for mapping and paging; a fake HTTP handler 
 
 Decided by Jarek, 2026-11-01. The proposals of the earlier open questions are accepted:
 
-- Version 1 has no extra JQL. The built-in query is the only one.
-- Jira Server / Data Center is not in version 1.
+- the first release has no extra JQL. The built-in query is the only one.
+- Jira Server / Data Center is not included.
 - Sprints and boards are not shown; the app is not a board.
 
 ## Implementation notes

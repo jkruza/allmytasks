@@ -1,6 +1,6 @@
 # Update check
 
-Tracked in [#139](https://github.com/jkruza/allmytasks/issues/139). **Status: implemented, version 1.**
+Tracked in [#139](https://github.com/jkruza/allmytasks/issues/139). **Status: implemented.**
 
 ## Goal
 

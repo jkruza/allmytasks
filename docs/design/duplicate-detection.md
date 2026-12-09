@@ -1,6 +1,6 @@
 # Detect duplicate events and tasks across sources
 
-Tracked in [#137](https://github.com/jkruza/allmytasks/issues/137). **Status: implemented for events, version 1; task matching is a first cut.**
+Tracked in [#137](https://github.com/jkruza/allmytasks/issues/137). **Status: implemented for events; task matching is a first cut.**
 
 ## Goal
 
