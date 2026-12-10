@@ -17,12 +17,16 @@ public sealed class PendingOverlayStore(IItemStore inner, IPendingChangeStore pe
     public Task ApplyAsync(string sourceId, string collectionId, SyncResult<TaskItem> result, CancellationToken cancellationToken = default) =>
         inner.ApplyAsync(sourceId, collectionId, result, cancellationToken);
 
-    public Task<IReadOnlyList<CalendarEvent>> GetEventCandidatesAsync(
+    public async Task<IReadOnlyList<CalendarEvent>> GetEventCandidatesAsync(
         DateTimeOffset rangeStart,
         DateTimeOffset rangeEnd,
         TimeZoneInfo displayZone,
-        CancellationToken cancellationToken = default) =>
-        inner.GetEventCandidatesAsync(rangeStart, rangeEnd, displayZone, cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        var events = await inner.GetEventCandidatesAsync(rangeStart, rangeEnd, displayZone, cancellationToken).ConfigureAwait(false);
+        var changes = await pending.GetAllAsync(cancellationToken).ConfigureAwait(false);
+        return PendingOverlay.Apply(events, changes);
+    }
 
     public Task<int> CountItemsAsync(string sourceId, string collectionId, CancellationToken cancellationToken = default) =>
         inner.CountItemsAsync(sourceId, collectionId, cancellationToken);

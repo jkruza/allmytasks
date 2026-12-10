@@ -1,10 +1,60 @@
-# Write support (planned)
+# Write support (partly built)
 
-Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: partly built (Todoist completion
-only); the rest is a plan.**
+Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: built as an opt-in preview for three
+actions on two providers: Todoist (complete, reopen, change or clear the due date) and Google Calendar (move an
+event). The other providers are still a plan.** See [First slice](#first-slice-built) for what exists and
+[Unverified](#unverified) for what has not been tried on a live account.
 
 The app is a read-only overview ([product-scope.md](product-scope.md)). Write support adds a small, careful set of
 writes so that the things you do right after looking at the overview can be done without leaving it.
+
+## First slice (built)
+
+Decided 2026-12-10 on #75: the first slice covers **one task provider and one calendar**, Todoist and Google Calendar.
+
+| Action | Todoist | Google Calendar |
+| --- | --- | --- |
+| Complete, reopen | Built earlier ([complete-tasks.md](complete-tasks.md)) | n/a |
+| Change or clear the due date | **Built** | n/a |
+| Move an event | n/a | **Built** |
+
+Everything below the "Rules" heading holds for these. What this slice adds to the earlier completion work:
+
+- **Interfaces.** `IWritableTaskSource` gains `SetDueAsync(key, due, changeId)`; the new `IWritableCalendarSource` has
+  `RescheduleAsync(key, newTime, baseVersion, changeId)`. A source that does not implement them is read-only.
+- **Pending changes.** `PendingKind` gains `SetDue` and `Reschedule`. A change carries a `Payload` (the new due value or
+  the new event time, as text from `ChangePayload`) and a `BaseVersion` (the version of the event the user saw).
+  Stored in a new table `pending_change_data` (migration 007), so complete and reopen rows are unchanged.
+  A newer due or move for the same item **replaces** the older one that was not sent yet and keeps the first
+  `BaseVersion`. It does not cancel a queued completion; both are sent, oldest first.
+- **Overlay.** The views show a pending due date on the task and a pending move on the event (the cache is untouched).
+  An event moved into a day that was not in the queried range shows there only after the next sync.
+- **Due dates.** The details pane has a date picker with Set date and Clear date. A date-only due stays date-only; a due
+  with a time keeps its time of day in the display zone. **Repeating tasks cannot be re-dated from the app**: Todoist
+  would need the recurrence text rewritten, which this feature never does (see the table below). Completed tasks are not
+  offered it either.
+- **Moving events.** The details pane has a date picker, a start time (not for all-day events) and Move. The length is
+  kept; all-day events keep their number of days. Not offered, with the reason shown in the pane:
+  repeating events (a series or one occurrence), cancelled events, and events with other attendees where you are not the
+  organiser. If you are the organiser of an event with attendees, the pane says moving it sends an update to them, and the
+  app asks Google to do so (`sendUpdates=all`); a solo event sends nothing.
+- **Conflicts.** Before a move the provider reads the event and compares its `updated` time with the version the user saw.
+  A different one is a `SourceConflictException`: nothing is sent, the change shows as failed ("changed after you saw
+  it"), the remote value stays. **Retry** drops the version, so the user's value is sent anyway; Discard gives up. The
+  write itself is conditioned on the event's ETag (`If-Match`), so a change that lands between the read and the write is a
+  conflict too (HTTP 412). Todoist has no version tag: its due change always overwrites.
+- **Undo.** One level, as proposed: after a due change or a move, the notice bar offers Undo for eight seconds. It queues
+  the old value (a move back is sent without a version check, because the source was last changed by this app).
+  Completing a repeating task still has no Undo.
+- **Opt-in and scopes.** Todoist: the existing `allowChanges` switch. Google: a new `allowChanges` switch, **off by
+  default**, labelled "(preview)". Switching it on makes the source ask for `calendar.events` instead of
+  `calendar.events.readonly` (it includes read access); the app records which scopes the saved sign-in was granted, and when
+  the source needs more than that it drops the saved refresh token and asks once for a new sign-in in the browser.
+  Switching it off again keeps working with the wider sign-in. Google Tasks stays read-only. Only calendars where the
+  account is owner or writer are writable.
+  **The project's Google OAuth client must have `calendar.events` on its consent screen** (docs/oauth-setup.md).
+- **Not in this slice:** completion and dates for Google Tasks and Microsoft To Do, moving events in Outlook, CalDAV
+  `PUT`, Jira and GitLab due dates, repeating events, creating, editing or deleting anything.
 
 ## Scope of writes
 
@@ -35,8 +85,9 @@ invitations, changing attendees. If one of these is wanted later it needs its ow
 
 | Provider | Complete | Change date | Reschedule event | Notes |
 | --- | --- | --- | --- | --- |
-| Todoist | Built (preview) | Planned | n/a | Recurring tasks: change the date of this occurrence only, never rewrite the recurrence text |
-| Google Tasks / Calendar | Planned | Planned | Planned | Needs the broader scope; the project OAuth client must cover it |
+| Todoist | Built (preview) | Built (preview); not for recurring tasks, whose recurrence text is never rewritten | n/a | |
+| Google Calendar | n/a | n/a | Built (preview) for single events; repeating events planned | `calendar.events` scope, asked for only when the source's switch is on |
+| Google Tasks | Planned | Planned | n/a | Needs the broader scope; the project OAuth client must cover it |
 | Microsoft To Do / Outlook | Planned | Planned | Planned | `Tasks.ReadWrite`, `Calendars.ReadWrite`; only events the user organises can be moved |
 | Jira, GitHub, GitLab | Open question | Jira `duedate`, GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
 | iCalendar feed | n/a (feeds are read-only) | n/a | n/a | |
@@ -62,7 +113,23 @@ Microsoft work and school accounts (already deferred), Linear, Asana, Trello, No
 Azure DevOps, Bitbucket, Basecamp. Choose by user demand and by whether the API has a usable delta feed and a
 sign-in the app can handle without a project-owned secret.
 
-## Open questions
+## Unverified
 
-- Should a reschedule be allowed on events with attendees? Proposal: only where the user is the organiser.
-- Undo: one level of undo for a delivered change? Proposal: yes for date changes, no for completing recurring tasks.
+Built from the providers' documentation and fakes, **not yet tried on a live account**. To check before this is called
+verified:
+
+- Todoist `item_update` with `due: {"date": ...}` for a date and for a UTC time, `due: null` to clear, and what the next
+  sync returns (the task's `due.string` and timezone fields afterwards).
+- Google `events.patch` of start and end: a timed event across a clock change, an all-day event, `sendUpdates=all` for an
+  organiser, the `If-Match` ETag round trip, and the 403 reason when the saved sign-in has no write scope.
+- The incremental sign-in: switching the Google switch on for an existing source opens the browser once and works after.
+- That Google lets an event be moved while its `updated` time seen by the app is the one from the last sync (the version
+  check compares exactly).
+
+## Decisions
+
+Decided 2026-12-10 (Jarek, on #75): first slice is Todoist plus Google Calendar; the other proposals below were accepted.
+
+- A reschedule is allowed on events with attendees only where the user is the organiser.
+- One level of undo for date changes and moves; none for completing recurring tasks.
+- The design says "planned" instead of "version 2", to match the roadmap.

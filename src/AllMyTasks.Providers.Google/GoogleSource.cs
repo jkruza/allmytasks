@@ -10,11 +10,11 @@ using Microsoft.Extensions.Logging;
 namespace AllMyTasks.Providers.Google;
 
 /// <summary>
-/// A Google account (kind <c>google</c>): Google Calendar calendars and Google Tasks lists, read-only. Calendars sync with the
+/// A Google account (kind <c>google</c>): Google Calendar calendars and Google Tasks lists, read-only unless the source allows changes (then <see cref="WritableGoogleSource"/>: events can be moved). Calendars sync with the
 /// Calendar API's sync tokens and keep recurring events as series plus overrides; task lists have no sync token, so they sync
 /// with <c>updatedMin</c> and a full snapshot once a week.
 /// </summary>
-public sealed class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISourceCleanup, IDisposable
+public class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISourceCleanup, IDisposable
 {
     public const string KindName = "google";
 
@@ -22,12 +22,12 @@ public sealed class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISo
     internal static readonly TimeSpan FullSnapshotInterval = TimeSpan.FromDays(7);
     internal static readonly TimeSpan Overlap = TimeSpan.FromMinutes(2);
 
-    internal const string CalendarListFields = "kind,nextPageToken,items(id,summary,summaryOverride,backgroundColor,selected,hidden,deleted)";
+    internal const string CalendarListFields = "kind,nextPageToken,items(id,summary,summaryOverride,backgroundColor,selected,hidden,deleted,accessRole)";
     internal const string EventFields = "kind,nextPageToken,nextSyncToken,items(id,iCalUID,status,summary,description,location,htmlLink,start,end,recurrence,recurringEventId,originalStartTime,transparency,updated,eventType,attendees(displayName,email,optional,resource,self,responseStatus),organizer(displayName,email,self),conferenceData(entryPoints(entryPointType,uri)),hangoutLink)";
     internal const string TaskListFields = "kind,nextPageToken,items(id,title)";
     internal const string TaskFields = "kind,nextPageToken,items(id,title,notes,due,status,completed,parent,webViewLink,updated,deleted)";
 
-    private readonly GoogleClient _client;
+    private protected readonly GoogleClient _client;
     private readonly GoogleAuth _auth;
     private readonly bool _calendars;
     private readonly bool _tasks;
@@ -42,14 +42,15 @@ public sealed class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISo
         bool calendars,
         bool tasks,
         ILogger? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        bool allowChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
         _client = client;
         _auth = auth;
         _calendars = calendars;
         _tasks = tasks;
-        _eventMapper = new EventMapper(id);
+        _eventMapper = new EventMapper(id, allowChanges);
         _taskMapper = new TaskMapper(id);
     }
 
@@ -59,6 +60,7 @@ public sealed class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISo
     {
         _client.Dispose();
         _auth.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public override async Task<IReadOnlyList<CollectionInfo>> GetCollectionsAsync(CancellationToken cancellationToken = default)

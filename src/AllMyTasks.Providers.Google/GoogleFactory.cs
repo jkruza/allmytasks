@@ -21,6 +21,7 @@ public sealed class GoogleFactory(
     public const string ClientSecretField = "clientSecret";
     public const string CalendarField = "calendar";
     public const string TasksField = "tasks";
+    public const string AllowChangesField = "allowChanges";
 
     private readonly HttpMessageHandler _handler = handler ?? GoogleClient.CreateDefaultHandler();
     private readonly bool _ownsHandler = handler is null;
@@ -53,10 +54,15 @@ public sealed class GoogleFactory(
             Help: "The secret of the same client; leave blank to keep the stored one when editing. Google does not treat a desktop client's secret as confidential; it is stored in your system keyring anyway."),
         new SourceConfigField(CalendarField, "Google Calendar", FieldKind.Bool, Help: "Leave both switches off to read both calendars and tasks."),
         new SourceConfigField(TasksField, "Google Tasks", FieldKind.Bool),
+        new SourceConfigField(
+            AllowChangesField,
+            "Allow All My Tasks to move events in Google Calendar (preview)",
+            FieldKind.Bool,
+            Help: "Preview of write support. Off by default: the app only reads. When on, you are asked once more to sign in so Google can give the app permission to change events; the app then only moves events you pick, never creates, edits or deletes them. Google Tasks stays read-only."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15. After you save, a browser window opens to sign in to your Google account."),
     ],
     HasBuiltInClient
-        ? "A Google account. After you save, a browser window opens to sign in; the app only reads Calendar and Tasks."
+        ? "A Google account. After you save, a browser window opens to sign in; the app only reads Calendar and Tasks unless you switch on moving events."
         : "A Google account, and your own Desktop-app OAuth client from Google Cloud because this build has none built in (see docs/oauth-setup.md). A browser window opens to sign in.");
 
     private bool HasBuiltInClient => !string.IsNullOrWhiteSpace(_defaultClientId);
@@ -83,7 +89,8 @@ public sealed class GoogleFactory(
             calendar = tasks = true;
         }
 
-        string[] scopes = [.. calendar ? new[] { GoogleAuth.CalendarScope } : [], .. tasks ? new[] { GoogleAuth.TasksScope } : []];
+        var allowChanges = calendar && IsOn(config.Get(AllowChangesField));
+        string[] scopes = [.. calendar ? new[] { allowChanges ? GoogleAuth.CalendarWriteScope : GoogleAuth.CalendarScope } : [], .. tasks ? new[] { GoogleAuth.TasksScope } : []];
         var ownId = config.Get(ClientIdField) is { Length: > 0 } own ? own.Trim() : null;
 
         // A client id of the user's own comes with the user's own secret; the built-in secret belongs to the built-in id.
@@ -92,7 +99,9 @@ public sealed class GoogleFactory(
 
         var auth = new GoogleAuth(_handler, sourceId, secrets, ownId ?? _defaultClientId, ClientSecret, scopes, openBrowser, time);
         var client = new GoogleClient(_handler, auth.GetAccessTokenAsync, auth.Invalidate);
-        return new GoogleSource(sourceId, displayName, client, auth, calendar, tasks, logger, time);
+        return allowChanges
+            ? new WritableGoogleSource(sourceId, displayName, client, auth, tasks, logger, time)
+            : new GoogleSource(sourceId, displayName, client, auth, calendar, tasks, logger, time);
     }
 
     private static bool IsOn(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);

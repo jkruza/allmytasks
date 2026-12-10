@@ -24,6 +24,8 @@ internal sealed class GoogleAuth : IDisposable
     public const string RefreshTokenField = "refresh-token";
     public const string AccountField = "account-sub";
     public const string CalendarScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events.readonly";
+    public const string CalendarWriteScope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly https://www.googleapis.com/auth/calendar.events";
+    public const string ScopesField = "granted-scopes";
     public const string TasksScope = "https://www.googleapis.com/auth/tasks.readonly";
 
     internal static readonly Uri AuthorizeUrl = new("https://accounts.google.com/o/oauth2/v2/auth");
@@ -130,6 +132,13 @@ internal sealed class GoogleAuth : IDisposable
             }
 
             var refresh = await _secrets.GetAsync(_sourceId, RefreshTokenField, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(refresh) && !Covers(await _secrets.GetAsync(_sourceId, ScopesField, cancellationToken).ConfigureAwait(false), _scopes))
+            {
+                // The source was changed to need more than the saved sign-in allows (changes switched on). Ask once, in the browser.
+                await _secrets.DeleteAsync(_sourceId, RefreshTokenField, CancellationToken.None).ConfigureAwait(false);
+                refresh = null;
+            }
+
             if (!string.IsNullOrEmpty(refresh))
             {
                 return await RedeemAsync(
@@ -279,6 +288,19 @@ internal sealed class GoogleAuth : IDisposable
         throw new SourceException($"Google sign-in answered HTTP {(int)status}.") { Diagnostics = error is { Length: <= 64 } ? $"Token endpoint: {error}" : null };
     }
 
+    /// <summary>
+    /// True when the sign-in saved with <paramref name="saved"/> scopes allows everything in <paramref name="needed"/>. A sign-in saved
+    /// before scopes were recorded is the read-only one; the change scope <c>calendar.events</c> includes <c>calendar.events.readonly</c>.
+    /// </summary>
+    internal static bool Covers(string? saved, IEnumerable<string> needed)
+    {
+        var have = new HashSet<string>(
+            (saved ?? CalendarScope + " " + TasksScope).Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.Ordinal);
+        const string Events = "https://www.googleapis.com/auth/calendar.events";
+        return needed.All(n => have.Contains(n) || (n == Events + ".readonly" && have.Contains(Events)));
+    }
+
     /// <summary>After a fresh sign-in: every permission must be granted, and it must be the same account as before.</summary>
     private async Task CheckSignInAsync(TokenResponseDto reply, CancellationToken cancellationToken)
     {
@@ -293,6 +315,7 @@ internal sealed class GoogleAuth : IDisposable
             };
         }
 
+        await _secrets.SetAsync(_sourceId, ScopesField, string.Join(' ', _scopes), cancellationToken).ConfigureAwait(false);
         var sub = SubjectOf(reply.IdToken);
         if (sub is null)
         {

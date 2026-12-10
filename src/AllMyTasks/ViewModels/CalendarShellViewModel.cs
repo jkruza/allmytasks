@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using AllMyTasks.Core.Calendar;
 using AllMyTasks.Core.Changes;
 using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Onboarding;
@@ -8,6 +9,7 @@ using AllMyTasks.Core.Search;
 using AllMyTasks.Core.Settings;
 using AllMyTasks.Core.Storage;
 using AllMyTasks.Core.Sync;
+using AllMyTasks.Core.Tasks;
 using AllMyTasks.Core.Views;
 using AllMyTasks.Services;
 using Avalonia.Threading;
@@ -42,7 +44,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     private readonly Action? _openSettings;
     private readonly SettingsService? _settings;
     private readonly ITaskChangeService? _changes;
-    private ItemKey? _undoKey;
+    private Func<Task>? _undo;
     private int _noticeVersion;
     private readonly Dictionary<string, SourceStatus> _statuses = [];
     private int _reloadScheduled;
@@ -473,7 +475,94 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
             EntryDetailsBuilder.Create(entry, _zone, sourceName),
             await OverlapsOfAsync(entry),
             ShowDetailsAsync,
-            _zone);
+            _zone,
+            await EventActionsAsync(entry));
+    }
+
+    // Moving is offered for an event whose calendar allows changes and that EventReschedule accepts; otherwise the pane says why.
+    private async Task<EventActions?> EventActionsAsync(AgendaEntry entry)
+    {
+        if (_changes is null || entry is not EventEntry { Occurrence.Event: var ev })
+        {
+            return null;
+        }
+
+        var snapshot = await _changes.GetSnapshotAsync();
+        if (!snapshot.CanChange(ev.Key))
+        {
+            return null;
+        }
+
+        var why = EventReschedule.WhyNot(ev);
+        var start = TimeZoneInfo.ConvertTime(entry.Start, _zone);
+        var others = ev.Attendees.Any(a => !a.IsSelf) || ev.AttendeeCount > ev.Attendees.Count;
+        return new EventActions(
+            why is null,
+            why ?? (others ? "Moving this event sends an update to its attendees." : null),
+            DateOnly.FromDateTime(start.DateTime),
+            ev.Time is TimedEvent ? TimeOnly.FromDateTime(start.DateTime) : null,
+            (day, time) => RescheduleEventAsync(ev, day, time));
+    }
+
+    /// <summary>Moves an event: queued, shown at once, sent on the next sync. Undo moves it back for a few seconds.</summary>
+    public async Task RescheduleEventAsync(CalendarEvent ev, DateOnly day, TimeOnly? time)
+    {
+        if (_changes is null)
+        {
+            return;
+        }
+
+        var moved = EventReschedule.Move(ev.Time, day, time, _zone);
+        if (moved == ev.Time)
+        {
+            return;
+        }
+
+        try
+        {
+            await _changes.RescheduleAsync(ev.Key, moved, ChangePayload.VersionOf(ev));
+        }
+        catch (InvalidOperationException)
+        {
+            ShowNotice("This source does not allow changes. Switch it on in Sources.", null);
+            return;
+        }
+
+        CloseDetailsPane();
+        var title = string.IsNullOrWhiteSpace(ev.Title) ? "(no title)" : ev.Title;
+
+        // Undo is a move back that is allowed to overwrite: the source was last changed by this app.
+        ShowNotice($"Moved \"{title}\".", () => _changes.RescheduleAsync(ev.Key, ev.Time, null));
+    }
+
+    /// <summary>Sets or clears a task's due date (a timed due keeps its time of day). Undo restores the old value for a few seconds.</summary>
+    public async Task SetTaskDueAsync(ItemKey key, DateOnly? day, string title)
+    {
+        if (_changes is null)
+        {
+            return;
+        }
+
+        var before = (await _taskDetails.GetAsync(key, _zone))?.Task.Due;
+        TaskDue? after = day is { } d ? EventReschedule.MoveDue(before, d, _zone) : null;
+        if (after == before)
+        {
+            return;
+        }
+
+        try
+        {
+            await _changes.SetDueAsync(key, after);
+        }
+        catch (InvalidOperationException)
+        {
+            ShowNotice("This source does not allow changes. Switch it on in Sources.", null);
+            return;
+        }
+
+        ShowNotice(
+            day is { } shown ? $"Due date of \"{title}\" set to {shown.ToString("ddd d MMM", System.Globalization.CultureInfo.CurrentCulture)}." : $"Due date of \"{title}\" cleared.",
+            () => _changes.SetDueAsync(key, before));
     }
 
     // The events that overlap this one, found the same way the views find them (docs/design/conflict-highlight.md).
@@ -504,7 +593,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
             : new TaskDetailsViewModel(
                 TaskDetailsBuilder.Create(details, _zone),
                 ShowTaskDetailsAsync,
-                new TaskActions(ToggleTaskAsync, RetryChangeAsync, DiscardChangeAsync));
+                new TaskActions(ToggleTaskAsync, RetryChangeAsync, DiscardChangeAsync, SetTaskDueAsync));
     }
 
     /// <summary>
@@ -539,7 +628,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         {
             ShowNotice(
                 recurring ? $"Completed \"{title}\". It repeats, so it returns with its next date after the next sync." : $"Completed \"{title}\".",
-                recurring ? null : key);
+                recurring ? null : () => _changes.ReopenAsync(key));
         }
         else
         {
@@ -550,20 +639,20 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task UndoAsync()
     {
-        if (_undoKey is { } key && _changes is not null)
+        if (_undo is { } undo)
         {
             ClearNotice();
-            await _changes.ReopenAsync(key);
+            await undo();
         }
     }
 
     [RelayCommand]
     private void DismissNotice() => ClearNotice();
 
-    private void ShowNotice(string text, ItemKey? undo)
+    private void ShowNotice(string text, Func<Task>? undo)
     {
         var version = ++_noticeVersion;
-        _undoKey = undo;
+        _undo = undo;
         CanUndo = undo is not null;
         Notice = text;
         _ = HideNoticeLaterAsync(version);
@@ -581,7 +670,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     private void ClearNotice()
     {
         _noticeVersion++;
-        _undoKey = null;
+        _undo = null;
         CanUndo = false;
         Notice = string.Empty;
     }

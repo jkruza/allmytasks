@@ -8,8 +8,12 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AllMyTasks.ViewModels;
 
-/// <summary>What the details pane can do to a task: complete or reopen it, and retry or discard a change that failed.</summary>
-public sealed record TaskActions(Func<ItemKey, bool, bool, string, Task> Toggle, Func<Guid, Task> Retry, Func<Guid, Task> Discard);
+/// <summary>What the details pane can do to a task: complete or reopen it, change or clear its due date, and retry or discard a change that failed.</summary>
+public sealed record TaskActions(
+    Func<ItemKey, bool, bool, string, Task> Toggle,
+    Func<Guid, Task> Retry,
+    Func<Guid, Task> Discard,
+    Func<ItemKey, DateOnly?, string, Task>? SetDue = null);
 
 /// <summary>Details of one task, shown in the details pane, with a button to complete or reopen it when its source allows.</summary>
 public sealed class TaskDetailsViewModel : ViewModelBase
@@ -31,6 +35,12 @@ public sealed class TaskDetailsViewModel : ViewModelBase
         CanChange = details.CanChange && actions is not null;
         ToggleLabel = details.IsCompleted ? "Mark as not done" : "Mark as done";
         ToggleCommand = new AsyncRelayCommand(() => actions?.Toggle(details.Key, !details.IsCompleted, details.IsRecurring, details.Title) ?? Task.CompletedTask);
+        CanChangeDue = details.CanChangeDue && actions?.SetDue is not null;
+        _pickedDay = details.DueDay is { } day ? day.ToDateTime(TimeOnly.MinValue) : null;
+        HasDue = details.DueDay is not null;
+        SetDueCommand = new AsyncRelayCommand(
+            () => _pickedDay is { } picked ? actions?.SetDue?.Invoke(details.Key, DateOnly.FromDateTime(picked), details.Title) ?? Task.CompletedTask : Task.CompletedTask);
+        ClearDueCommand = new AsyncRelayCommand(() => actions?.SetDue?.Invoke(details.Key, null, details.Title) ?? Task.CompletedTask);
         if (details.Pending is { } pending)
         {
             if (pending.State == PendingState.Failed)
@@ -46,9 +56,35 @@ public sealed class TaskDetailsViewModel : ViewModelBase
         }
     }
 
+    private DateTime? _pickedDay;
+
     public ItemKey Key { get; }
 
     public bool CanChange { get; }
+
+    /// <summary>Whether the pane offers the due date editor.</summary>
+    public bool CanChangeDue { get; }
+
+    /// <summary>Whether the task has a due date that can be cleared.</summary>
+    public bool HasDue { get; }
+
+    /// <summary>The day chosen in the date picker; starts as the current due day.</summary>
+    public DateTime? PickedDay
+    {
+        get => _pickedDay;
+        set
+        {
+            if (_pickedDay != value)
+            {
+                _pickedDay = value;
+                OnPropertyChanged();
+            }
+        }
+    }
+
+    public ICommand? SetDueCommand { get; }
+
+    public ICommand? ClearDueCommand { get; }
 
     public string ToggleLabel { get; }
 

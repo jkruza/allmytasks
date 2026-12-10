@@ -10,7 +10,7 @@ the rest of the app.
 - Click (or keyboard-activate) any entry in Day, Week, Month or Upcoming and see everything
   the app knows about it, without leaving the view.
 - One pattern for "show details of the selected thing", shared with the task details work.
-- Read-only. Nothing here writes back to a provider.
+- Read-only, except for the opt-in write preview: when a source allows changes the pane offers a due date editor for tasks and a Move control for events ([write-support.md](write-support.md#first-slice-built)). Nothing else writes back to a provider.
 
 ## Non-goals
 

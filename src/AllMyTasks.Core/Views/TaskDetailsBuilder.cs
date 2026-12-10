@@ -23,6 +23,8 @@ public sealed record TaskRef(ItemKey Key, string Title, string Glyph);
 /// <param name="CanChange">Whether the pane offers to complete or reopen the task.</param>
 /// <param name="Pending">The change that has not reached the source yet, if any.</param>
 /// <param name="IsRecurring">Whether completing the task only moves it to its next occurrence.</param>
+/// <param name="CanChangeDue">Whether the pane offers to change or clear the due date: the source allows changes and the task is open and does not repeat.</param>
+/// <param name="DueDay">The due day as seen in the display zone, if the task has a due value.</param>
 public sealed record TaskDetailsContent(
     ItemKey Key,
     string Title,
@@ -37,7 +39,9 @@ public sealed record TaskDetailsContent(
     bool IsCompleted = false,
     bool CanChange = false,
     PendingChange? Pending = null,
-    bool IsRecurring = false);
+    bool IsRecurring = false,
+    bool CanChangeDue = false,
+    DateOnly? DueDay = null);
 
 /// <summary>Builds the text of the task details pane. Pure, so it is tested without a UI.</summary>
 public static class TaskDetailsBuilder
@@ -80,7 +84,14 @@ public static class TaskDetailsBuilder
             task.IsCompleted,
             details.CanChange,
             details.Pending,
-            task.Recurrence is not null);
+            task.Recurrence is not null,
+            details.CanChange && task.IsOpen && task.Recurrence is null,
+            task.Due switch
+            {
+                DueDate d => d.Date,
+                DueDateTime at => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(at.At, zone).DateTime),
+                _ => null,
+            });
     }
 
     private static TaskRef Ref(TaskItem task) => new(task.Key, Title(task), Glyph(task));

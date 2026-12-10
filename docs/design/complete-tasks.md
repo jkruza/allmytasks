@@ -2,6 +2,10 @@
 
 Tracked in [#54](https://github.com/jkruza/allmytasks/issues/54).
 
+**Update (2026-12-10):** the write path is now also used for due-date changes (Todoist) and event moves (Google Calendar):
+[write-support.md](write-support.md#first-slice-built). Pending changes gained a payload and a version, a due change never
+replaces a queued completion, and the sync engine sends each kind through the matching interface.
+
 **Scope note (2026-11-01):** the product is now a read-only overview and write support is planned ([product-scope.md](product-scope.md), [write-support.md](write-support.md)). This feature was built first and stays as an opt-in, off-by-default **preview of write support**; it will not be extended to other providers until write support is started.
 
 **Status: implemented** for Todoist. Where the implementation differs from the design below, "Implementation notes" at the end says so. Not yet verified against a live Todoist account (see [Unverified](#unverified)).

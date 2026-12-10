@@ -476,6 +476,52 @@ public class SqliteStoreTests
     }
 
     [Fact]
+    public async Task Due_and_move_changes_keep_their_payload_and_version_and_lose_them_when_removed()
+    {
+        var (temp, db) = await TempDatabase.CreateAsync();
+        using var _ = temp;
+        await new SqliteSourceRepository(db).SaveSourceAsync(new SourceInfo("s", "k", "S"), SourceConfig.Empty, Ct);
+        var store = new SqlitePendingChangeStore(db);
+        var due = new PendingChange(Guid.NewGuid(), Key("a"), PendingKind.SetDue, T0, Payload: "date:2026-12-14");
+        var move = new PendingChange(Guid.NewGuid(), Key("b"), PendingKind.Reschedule, T0.AddSeconds(1), Payload: "day:2026-12-14/2026-12-15", BaseVersion: "2026-12-01T10:00:00.0000000+00:00");
+        await store.SaveAsync(due, Ct);
+        await store.SaveAsync(move, Ct);
+
+        var again = new SqlitePendingChangeStore(await SqliteDatabase.OpenAsync(db.Path, Ct));
+        Assert.Equal([due, move], await again.GetAllAsync(Ct));
+
+        // Dropping the version (a retry after a conflict) is saved too; a change without data has no leftover row.
+        await store.SaveAsync(move with { BaseVersion = null }, Ct);
+        await store.SaveAsync(due with { Payload = null }, Ct);
+        var updated = await store.GetAllAsync(Ct);
+        Assert.Equal((null, "day:2026-12-14/2026-12-15"), (updated[1].BaseVersion, updated[1].Payload));
+        Assert.Null(updated[0].Payload);
+
+        await store.RemoveAsync(move.Id, Ct);
+        await store.SaveAsync(move, Ct);
+        await store.RemoveAsync(move.Id, Ct);
+        Assert.Equal(due.Id, Assert.Single(await store.GetAllAsync(Ct)).Id);
+    }
+
+    [Fact]
+    public async Task Removing_a_source_removes_the_payload_of_its_changes_and_the_migration_can_run_twice()
+    {
+        var (temp, db) = await TempDatabase.CreateAsync();
+        using var _ = temp;
+        var repository = new SqliteSourceRepository(db);
+        await repository.SaveSourceAsync(new SourceInfo("s", "k", "S"), SourceConfig.Empty, Ct);
+        var store = new SqlitePendingChangeStore(db);
+        await store.SaveAsync(new PendingChange(Guid.NewGuid(), Key("a"), PendingKind.SetDue, T0, Payload: "none"), Ct);
+
+        await repository.RemoveSourceAsync("s", Ct);
+        await Exec(db, "UPDATE schema_info SET version = 5;");
+        var reopened = await SqliteDatabase.OpenAsync(temp.FilePath, Ct);
+
+        Assert.Empty(await new SqlitePendingChangeStore(reopened).GetAllAsync(Ct));
+        Assert.Equal(SqliteDatabase.LatestVersion, await reopened.GetVersionAsync(Ct));
+    }
+
+    [Fact]
     public async Task Saving_a_change_again_updates_it_and_removing_is_idempotent()
     {
         var (temp, db) = await TempDatabase.CreateAsync();

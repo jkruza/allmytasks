@@ -14,6 +14,14 @@
         <SelectableTextBlock Grid.Column="2" Text="{Binding Title}" FontSize="{DynamicResource AmtFontSizeTitle}" FontWeight="SemiBold" TextWrapping="Wrap" />
       </Grid>
       <Button Content="{Binding ToggleLabel}" Command="{Binding ToggleCommand}" IsVisible="{Binding CanChange}" HorizontalAlignment="Left" />
+      <StackPanel IsVisible="{Binding CanChangeDue}" Spacing="6">
+        <TextBlock Classes="meta" Text="Change due date" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <CalendarDatePicker SelectedDate="{Binding PickedDay}" AutomationProperties.Name="New due date" />
+          <Button Content="Set date" Command="{Binding SetDueCommand}" />
+          <Button Content="Clear date" Command="{Binding ClearDueCommand}" IsEnabled="{Binding HasDue}" />
+        </StackPanel>
+      </StackPanel>
       <TextBlock Classes="meta" Text="{Binding WaitingText}" IsVisible="{Binding IsWaiting}" />
       <StackPanel IsVisible="{Binding HasFailed}" Spacing="6">
         <TextBlock Classes="error" Text="{Binding FailedText}" />

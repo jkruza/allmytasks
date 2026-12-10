@@ -6,7 +6,7 @@ using AllMyTasks.Core.Providers;
 namespace AllMyTasks.Providers.Google;
 
 /// <summary>Maps Google calendars and events to the app's model. Pure: no I/O.</summary>
-internal sealed class EventMapper(string sourceId)
+internal sealed class EventMapper(string sourceId, bool allowChanges = false)
 {
     private static readonly string[] DateTimeFormats = ["yyyyMMdd'T'HHmmss'Z'", "yyyyMMdd'T'HHmmss", "yyyyMMdd"];
 
@@ -19,7 +19,7 @@ internal sealed class EventMapper(string sourceId)
         }
 
         var name = !string.IsNullOrWhiteSpace(calendar.SummaryOverride) ? calendar.SummaryOverride : calendar.Summary;
-        return new CollectionInfo(sourceId, id, name ?? string.Empty, CollectionKind.Calendar, ColorFor(calendar.BackgroundColor), IsVisible: calendar.Selected && !calendar.Hidden, IsReadOnly: true);
+        return new CollectionInfo(sourceId, id, name ?? string.Empty, CollectionKind.Calendar, ColorFor(calendar.BackgroundColor), IsVisible: calendar.Selected && !calendar.Hidden, IsReadOnly: !(allowChanges && calendar.AccessRole is "owner" or "writer"));
     }
 
     internal static string? ColorFor(string? hex) =>
