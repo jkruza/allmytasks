@@ -1,0 +1,42 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AllMyTasks.ViewModels"
+        x:Class="AllMyTasks.Views.CompactUpcomingWindow"
+        x:DataType="vm:CompactUpcomingViewModel"
+        Title="Coming up" Icon="/Assets/app.png"
+        Width="320" Height="380" MinWidth="280" MinHeight="160"
+        ShowInTaskbar="False" WindowStartupLocation="CenterScreen">
+  <Grid RowDefinitions="Auto,*,Auto">
+    <Button Grid.Row="0" Classes="tool" Command="{Binding OpenOverdueCommand}" IsVisible="{Binding HasOverdue}"
+            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Margin="8,8,8,0">
+      <TextBlock Classes="overdue" Text="{Binding OverdueText}" />
+    </Button>
+    <TextBlock Grid.Row="1" Classes="empty" Text="Nothing coming up" IsVisible="{Binding IsEmpty}"
+               HorizontalAlignment="Center" VerticalAlignment="Center" />
+    <ScrollViewer Grid.Row="1" Margin="8,4">
+      <ItemsControl ItemsSource="{Binding Items}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:CompactRowItem">
+            <Button Classes="tool" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Padding="6,4"
+                    Command="{ReflectionBinding $parent[Window].DataContext.OpenCommand}" CommandParameter="{Binding}"
+                    AutomationProperties.Name="{Binding Spoken}" Opacity="{Binding Opacity}">
+              <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="8">
+                <TextBlock Grid.Column="0" Classes="small" Width="64" Text="{Binding TimeText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <Border Grid.Column="1" Classes="dot" Background="{Binding Accent}" />
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <Border Classes="badge" IsVisible="{Binding IsNow}"><TextBlock Classes="meta" Text="Now" /></Border>
+                    <TextBlock Text="{Binding Glyph}" IsVisible="{Binding IsTask}" />
+                    <TextBlock Classes="title" Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  </StackPanel>
+                  <TextBlock Classes="small" Text="{Binding CollectionName}" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+              </Grid>
+            </Button>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </ScrollViewer>
+    <TextBlock Grid.Row="2" Classes="small" Text="{Binding MoreText}" IsVisible="{Binding HasMore}" HorizontalAlignment="Center" Margin="0,0,0,8" />
+  </Grid>
+</Window>

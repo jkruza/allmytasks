@@ -66,6 +66,18 @@ public sealed record AppSettings
     /// <summary>Number of tasks due at which a day counts as heavy.</summary>
     public int WorkloadTasks { get; init; } = 8;
 
+    /// <summary>Entries the compact window lists (docs/design/compact-upcoming-window.md).</summary>
+    public int CompactLimit { get; init; } = CompactUpcoming.DefaultLimit;
+
+    /// <summary>Keep the compact window above other windows. Linux Wayland compositors may ignore it.</summary>
+    public bool CompactAlwaysOnTop { get; init; }
+
+    /// <summary>Opacity of the compact window in percent, 40 to 100.</summary>
+    public int CompactOpacityPercent { get; init; } = 100;
+
+    /// <summary>Hide the compact window while the main window is the active one.</summary>
+    public bool CompactHideWhenMainFocused { get; init; }
+
     /// <summary>Reads settings from JSON. Missing, unknown or corrupt values give the defaults.</summary>
     public static AppSettings Parse(string? json)
     {
@@ -118,6 +130,10 @@ public sealed record AppSettings
                 ShowWorkload = ReadBool(root, "showWorkload", result.ShowWorkload),
                 WorkloadMeetingHours = ReadInt(root, "workloadMeetingHours", result.WorkloadMeetingHours, 1, 16),
                 WorkloadTasks = ReadInt(root, "workloadTasks", result.WorkloadTasks, 1, 50),
+                CompactLimit = ReadInt(root, "compactLimit", result.CompactLimit, CompactUpcoming.MinimumLimit, CompactUpcoming.MaximumLimit),
+                CompactAlwaysOnTop = ReadBool(root, "compactAlwaysOnTop", result.CompactAlwaysOnTop),
+                CompactOpacityPercent = ReadInt(root, "compactOpacityPercent", result.CompactOpacityPercent, 40, 100),
+                CompactHideWhenMainFocused = ReadBool(root, "compactHideWhenMainFocused", result.CompactHideWhenMainFocused),
             };
 
             return result;
@@ -153,6 +169,10 @@ public sealed record AppSettings
             ["showWorkload"] = ShowWorkload,
             ["workloadMeetingHours"] = WorkloadMeetingHours,
             ["workloadTasks"] = WorkloadTasks,
+            ["compactLimit"] = Math.Clamp(CompactLimit, CompactUpcoming.MinimumLimit, CompactUpcoming.MaximumLimit),
+            ["compactAlwaysOnTop"] = CompactAlwaysOnTop,
+            ["compactOpacityPercent"] = Math.Clamp(CompactOpacityPercent, 40, 100),
+            ["compactHideWhenMainFocused"] = CompactHideWhenMainFocused,
         });
 
     private static bool ReadBool(JsonElement root, string name, bool fallback) =>

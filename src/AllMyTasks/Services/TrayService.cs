@@ -21,6 +21,7 @@ internal sealed class TrayService : IDisposable
     private readonly SettingsService _settings;
     private readonly TrayIcon _icon;
     private readonly NativeMenuItem _updateItem = new() { IsVisible = false };
+    private readonly Action _toggleCompact;
     private bool _quitting;
 
     public TrayService(
@@ -28,8 +29,10 @@ internal sealed class TrayService : IDisposable
         IClassicDesktopStyleApplicationLifetime desktop,
         MainWindow window,
         CalendarShellViewModel shell,
-        SettingsService settings)
+        SettingsService settings,
+        Action toggleCompact)
     {
+        _toggleCompact = toggleCompact;
         _desktop = desktop;
         _window = window;
         _shell = shell;
@@ -87,6 +90,7 @@ internal sealed class TrayService : IDisposable
         var menu = new NativeMenu();
         menu.Items.Add(_updateItem);
         menu.Items.Add(Item("Show All My Tasks", Show));
+        menu.Items.Add(Item("Coming up (small window)", _toggleCompact));
         menu.Items.Add(new NativeMenuItemSeparator());
         menu.Items.Add(Item("Day", () => ShowView(ViewMode.Day)));
         menu.Items.Add(Item("Week", () => ShowView(ViewMode.Week)));

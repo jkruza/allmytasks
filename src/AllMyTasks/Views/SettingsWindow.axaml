@@ -132,6 +132,22 @@
             </CheckBox>
           </StackPanel>
           <StackPanel Spacing="8">
+            <TextBlock Classes="section" Text="Small window" />
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="A small window with the next entries. Open it from the tray menu or with Ctrl+Shift+U in the main window." />
+            <TextBlock Text="Entries to show" />
+            <ComboBox ItemsSource="{Binding CompactLimitOptions}" SelectedItem="{Binding SelectedCompactLimit}" HorizontalAlignment="Stretch" />
+            <CheckBox IsChecked="{Binding CompactAlwaysOnTop}">
+              <TextBlock Text="Keep it on top of other windows" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock Classes="small" TextWrapping="Wrap" Text="{Binding CompactTopmostNote}" />
+            <CheckBox IsChecked="{Binding CompactHideWhenMainFocused}">
+              <TextBlock Text="Hide it while the main window is in front" TextWrapping="Wrap" />
+            </CheckBox>
+            <TextBlock Text="Opacity" />
+            <Slider Minimum="40" Maximum="100" Value="{Binding CompactOpacityPercent}" TickFrequency="10" IsSnapToTickEnabled="True"
+                    AutomationProperties.Name="Small window opacity" />
+          </StackPanel>
+          <StackPanel Spacing="8">
             <TextBlock Classes="section" Text="Updates" />
             <CheckBox IsChecked="{Binding CheckForUpdates}">
               <TextBlock Text="Check for new versions" TextWrapping="Wrap" />

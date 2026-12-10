@@ -134,4 +134,25 @@ public class AppSettingsTests
         Assert.False(AppSettings.Parse(new AppSettings { CheckForUpdates = false }.ToJson()).CheckForUpdates);
         Assert.True(AppSettings.Parse("""{"checkForUpdates":"no"}""").CheckForUpdates);
     }
+
+    [Fact]
+    public void Compact_window_settings_default_round_trip_and_stay_in_range()
+    {
+        var defaults = new AppSettings();
+        Assert.Equal(8, defaults.CompactLimit);
+        Assert.False(defaults.CompactAlwaysOnTop);
+        Assert.Equal(100, defaults.CompactOpacityPercent);
+        Assert.False(defaults.CompactHideWhenMainFocused);
+
+        var parsed = AppSettings.Parse(new AppSettings { CompactLimit = 12, CompactAlwaysOnTop = true, CompactOpacityPercent = 70, CompactHideWhenMainFocused = true }.ToJson());
+        Assert.Equal(12, parsed.CompactLimit);
+        Assert.True(parsed.CompactAlwaysOnTop);
+        Assert.Equal(70, parsed.CompactOpacityPercent);
+        Assert.True(parsed.CompactHideWhenMainFocused);
+
+        var bad = AppSettings.Parse("""{"compactLimit":500,"compactOpacityPercent":5,"compactAlwaysOnTop":"yes"}""");
+        Assert.Equal(8, bad.CompactLimit);
+        Assert.Equal(100, bad.CompactOpacityPercent);
+        Assert.False(bad.CompactAlwaysOnTop);
+    }
 }

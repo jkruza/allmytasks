@@ -99,6 +99,13 @@ public sealed partial class MainWindow : Window
             return;
         }
 
+        if (!e.Handled && e.Key == Key.U && e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Shift) && DataContext is CalendarShellViewModel compact)
+        {
+            compact.ToggleCompactWindow?.Invoke();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Handled || e.Source is TextBox || DataContext is not CalendarShellViewModel shell || e.KeyModifiers != KeyModifiers.None)
         {
             return;

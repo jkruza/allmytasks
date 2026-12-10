@@ -10,12 +10,12 @@ so the app can live in the background, keep syncing and be reached in one click.
 - Show a tray icon while the app runs.
 - `--tray` starts the app with no window, only the tray icon.
 - Closing the main window hides it to the tray instead of quitting.
-- Tray menu: **Show All My Tasks**, every view (**Day**, **Week**, **Month**, **Upcoming**,
+- Tray menu: **Show All My Tasks**, **Coming up (small window)** ([compact-upcoming-window.md](compact-upcoming-window.md)), every view (**Day**, **Week**, **Month**, **Upcoming**,
   **All tasks**), **Refresh**, **Quit**.
 
 ## Non-goals
 
-- Notifications, reminders, badges or a compact "upcoming" popup. See the roadmap's "Later" list.
+- Notifications, reminders, badges or a badges or a native tray flyout. The compact window is a normal small window, see [compact-upcoming-window.md](compact-upcoming-window.md).
 - Single-instance handling. Starting a second copy starts a second process, as today.
 - Minimize-to-tray (the minimize button still minimizes to the taskbar).
 - Autostart at login: a Settings option registers the login entry with `--tray` when asked; see [launch-at-login.md](launch-at-login.md).

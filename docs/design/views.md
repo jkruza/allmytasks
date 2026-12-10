@@ -118,7 +118,7 @@ Core type: `MonthGrid(DateOnly Month, IReadOnlyList<WeekRow> Rows)` with `WeekRo
 ## Upcoming
 
 A flat, scrolling list grouped by day for the next N days (default 14), meant as the
-"what's next" glance and the likely tray/compact view later.
+"what's next" glance and the [compact window](compact-upcoming-window.md) (built).
 
 - Groups: **Overdue**, **Today**, **Tomorrow**, then a heading per weekday/date.
 - Within a group: all-day first, then by time.
