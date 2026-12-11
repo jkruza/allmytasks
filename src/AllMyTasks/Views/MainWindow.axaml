@@ -7,6 +7,7 @@
         Title="All My Tasks"
         Icon="/Assets/app.png"
         Width="1100" Height="760" MinWidth="640" MinHeight="420">
+  <Grid>
   <DockPanel>
     <Border DockPanel.Dock="Top" Classes="hairline-bottom" Padding="16,10">
       <!-- Two rows, as in the project site's mockup: title left and view switcher right, then
@@ -184,4 +185,31 @@
                     AutomationProperties.Name="Resize details pane" />
     </Grid>
   </DockPanel>
+  <!-- Command palette (Ctrl+K): docs/design/command-palette.md. Esc closes, Up/Down choose, Enter runs. -->
+  <Border x:Name="PaletteOverlay" DataContext="{Binding Palette}" x:DataType="vm:PaletteViewModel" IsVisible="{Binding IsOpen}"
+          Background="#66000000" PointerPressed="OnPaletteBackdropPressed">
+    <Border Classes="hairline" Background="{DynamicResource AmtSurfaceBrush}" CornerRadius="8" MaxWidth="560" MaxHeight="440"
+            HorizontalAlignment="Center" VerticalAlignment="Top" Margin="24,72,24,24" Padding="12" PointerPressed="OnPalettePanelPressed">
+      <DockPanel>
+        <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding Query}" Watermark="Type a command, a date, a filter or a search…"
+                 AutomationProperties.Name="Command palette" KeyDown="OnPaletteKeyDown" />
+        <TextBlock DockPanel.Dock="Top" Classes="small" Margin="4,10,4,4" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+        <ListBox x:Name="PaletteList" Margin="0,8,0,0" ItemsSource="{Binding Results}" SelectedIndex="{Binding SelectedIndex}"
+                 Tapped="OnPaletteTapped" AutomationProperties.Name="Results">
+          <ListBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:PaletteRow">
+              <StackPanel AutomationProperties.Name="{Binding Spoken}">
+                <TextBlock Classes="section" Text="{Binding GroupLabel}" IsVisible="{Binding IsGroupStart}" Margin="0,4,0,2" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                  <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" />
+                  <TextBlock Grid.Column="1" Classes="small" Text="{Binding Detail}" IsVisible="{Binding HasDetail}" />
+                </Grid>
+              </StackPanel>
+            </DataTemplate>
+          </ListBox.ItemTemplate>
+        </ListBox>
+      </DockPanel>
+    </Border>
+  </Border>
+  </Grid>
 </Window>

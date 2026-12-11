@@ -63,7 +63,7 @@ fix whichever is wrong in the same pull request.
 | [update-check.md](update-check.md) | Implemented: opt-out, notify-only check for a new release |
 | [workload-glance.md](workload-glance.md) | Implemented: meeting hours and tasks due per day for the coming week |
 | [compact-upcoming-window.md](compact-upcoming-window.md) | Implemented: small window with the next entries |
-| [command-palette.md](command-palette.md) | Proposed: Ctrl+K jump to dates, views, filters, sources and items |
+| [command-palette.md](command-palette.md) | Implemented: Ctrl+K jump to dates, views, filters, sources and items |
 | [localisation.md](localisation.md) | Proposed: UI strings in resources, Polish first |
 | [database-encryption.md](database-encryption.md) | Proposed: opt-in encryption of the local cache |
 | [roadmap.md](roadmap.md) | Milestones and open questions |

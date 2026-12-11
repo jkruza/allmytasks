@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Globalization;
 using AllMyTasks.Core.Calendar;
 using AllMyTasks.Core.Changes;
+using AllMyTasks.Core.Commands;
 using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Onboarding;
 using AllMyTasks.Core.Reminders;
@@ -37,6 +38,8 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     private readonly TasksViewModel _inbox;
     private readonly ITaskListService _taskList;
     private readonly SearchViewModel? _search;
+    private readonly ISearchService? _searchService;
+    private readonly RecentCommands? _recent;
     private readonly ITimer _midnightTimer;
     private readonly ViewStateStore? _state;
     private readonly SyncEngine? _engine;
@@ -52,6 +55,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     private CancellationTokenSource? _loading;
     private DateOnly _today;
     private int _detailsRequest;
+    private const int _paletteItemLimit = 5;
 
     public CalendarShellViewModel(
         IAgendaService agenda,
@@ -69,8 +73,12 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         ISearchService? search = null,
         SavedFilterStore? savedFilters = null,
         UpdateBannerViewModel? update = null,
-        OnboardingViewModel? onboarding = null)
+        OnboardingViewModel? onboarding = null,
+        RecentCommands? recent = null)
     {
+        _recent = recent;
+        _searchService = search;
+        Palette = new PaletteViewModel(FindPaletteResultsAsync, RememberCommandAsync);
         Update = update;
         Onboarding = onboarding ?? new OnboardingViewModel();
         _state = state;
@@ -118,6 +126,9 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
 
     /// <summary>The new-version banner, or null when update checks are not wired up.</summary>
     public UpdateBannerViewModel? Update { get; }
+
+    /// <summary>The command palette (Ctrl+K).</summary>
+    public PaletteViewModel Palette { get; }
 
     /// <summary>The welcome state and the first-run checklist.</summary>
     public OnboardingViewModel Onboarding { get; }
@@ -374,6 +385,107 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         Mode = ViewMode.Day;
         CurrentDate = day;
         await ShowEventAsync(hit);
+    }
+
+    /// <summary>Opens the command palette (Ctrl+K, Cmd+K).</summary>
+    [RelayCommand]
+    private void OpenPalette() => Palette.Open();
+
+    private Task RememberCommandAsync(string id) => _recent?.RecordAsync(id) ?? Task.CompletedTask;
+
+    // Everything the palette can run that does not depend on what was typed. Ids are stored, so never rename one.
+    private IEnumerable<PaletteCommand> StaticCommands()
+    {
+        PaletteCommand View(string id, string title, ViewMode mode, string? keywords, string key) =>
+            new($"view.{id}", title, () => SetModeCommand.Execute(mode), Keywords: keywords, Detail: $"Key {key}");
+
+        yield return View("day", "Day view", ViewMode.Day, "calendar", "D");
+        yield return View("week", "Week view", ViewMode.Week, "calendar", "W");
+        yield return View("month", "Month view", ViewMode.Month, "calendar", "M");
+        yield return View("upcoming", "Upcoming view", ViewMode.Upcoming, "agenda coming up", "U");
+        yield return View("inbox", "Inbox view", ViewMode.Inbox, "undated tasks", "I");
+        yield return View("tasks", "All tasks view", ViewMode.Tasks, "list", "A");
+        yield return new PaletteCommand("go.today", "Go to today", () => GoToDate(Today()), Keywords: "now", Detail: "Key T");
+        yield return new PaletteCommand("refresh", "Refresh all", () => _ = RefreshAsync(), Keywords: "sync reload", Detail: "Key R");
+        yield return new PaletteCommand("settings", "Open Settings", () => OpenSettings(), Keywords: "preferences options");
+        yield return new PaletteCommand("sources", "Open Sources", () => OpenSources(), Keywords: "accounts providers connections");
+        if (CanSearch)
+        {
+            yield return new PaletteCommand("search", "Search", () => OpenSearch(), Keywords: "find", Detail: "Ctrl+F");
+        }
+
+        if (ToggleCompactWindow is { } toggle)
+        {
+            yield return new PaletteCommand("compact", "Show or hide the compact window", toggle, Keywords: "mini widget", Detail: "Ctrl+Shift+U");
+        }
+    }
+
+    private void GoToDate(DateOnly day)
+    {
+        SetModeCommand.Execute(ViewMode.Day);
+        CurrentDate = day;
+    }
+
+    // The palette's results for what was typed: commands, a date, saved filters, sources and a few found items, in that order.
+    private async Task<IReadOnlyList<PaletteCommand>> FindPaletteResultsAsync(string query, CancellationToken cancellationToken)
+    {
+        var recent = _recent is null ? [] : await _recent.LoadAsync(cancellationToken);
+        var results = new List<PaletteCommand>();
+        results.AddRange(CommandCatalog.Rank(StaticCommands(), query, recent));
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return results;
+        }
+
+        if (DateExpressionParser.Parse(query, Today(), FirstDayOfWeek, CultureInfo.CurrentCulture) is { } date)
+        {
+            results.Add(new PaletteCommand(
+                "date",
+                "Go to " + date.ToString("dddd d MMMM yyyy", CultureInfo.CurrentCulture),
+                () => GoToDate(date),
+                PaletteGroup.Date));
+        }
+
+        var filters = _tasks.SavedFilters.Select(f => new PaletteCommand(
+            "filter." + f.Name,
+            f.Name,
+            () =>
+            {
+                SetModeCommand.Execute(ViewMode.Tasks);
+                f.ApplyCommand.Execute(null);
+            },
+            PaletteGroup.SavedFilter,
+            Detail: "Saved filter"));
+        results.AddRange(CommandCatalog.Rank(filters, query));
+
+        var sources = (await _sources.GetSourcesAsync(cancellationToken)).Select(s => new PaletteCommand(
+            "source." + s.Id,
+            s.DisplayName,
+            () => OpenSources(),
+            PaletteGroup.Source,
+            Keywords: s.Kind,
+            Detail: "Source"));
+        results.AddRange(CommandCatalog.Rank(sources, query));
+
+        if (_searchService is not null)
+        {
+            var found = await _searchService.SearchAsync(new SearchQuery(query, Limit: _paletteItemLimit), _zone, cancellationToken);
+            var items = found.Events.Select(hit => new PaletteCommand(
+                    "event." + hit.Event.Key,
+                    string.IsNullOrWhiteSpace(hit.Event.Title) ? "(no title)" : hit.Event.Title,
+                    () => _ = ShowInCalendarAsync(hit),
+                    PaletteGroup.Item,
+                    Detail: "Event, " + TimeZoneInfo.ConvertTime(hit.Start, _zone).ToString("ddd d MMM", CultureInfo.CurrentCulture)))
+                .Concat(found.Tasks.Select(hit => new PaletteCommand(
+                    "task." + hit.Task.Key,
+                    string.IsNullOrWhiteSpace(hit.Task.Title) ? "(no title)" : hit.Task.Title,
+                    () => _ = ShowTaskDetailsAsync(hit.Task.Key),
+                    PaletteGroup.Item,
+                    Detail: "Task, " + hit.CollectionName)));
+            results.AddRange(items.Take(_paletteItemLimit));
+        }
+
+        return results;
     }
 
     [RelayCommand]
@@ -775,6 +887,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         _tasks.Dispose();
         _inbox.Dispose();
         _search?.Dispose();
+        Palette.Dispose();
         _loading?.Cancel();
         _loading?.Dispose();
     }
