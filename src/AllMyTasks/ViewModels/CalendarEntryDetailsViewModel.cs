@@ -9,15 +9,34 @@ namespace AllMyTasks.ViewModels;
 /// <summary>An event that overlaps the one shown: its title and time, and a command that opens it.</summary>
 public sealed record OverlapLine(string Title, string TimeText, System.Windows.Input.ICommand OpenCommand);
 
-/// <summary>Read-only details of one calendar entry, shown in the details pane.</summary>
+/// <summary>
+/// What the details pane can do to an event: move it. <paramref name="Reschedule"/> takes the new day and, for a timed event, the new start time.
+/// </summary>
+/// <param name="CanReschedule">The source allows changes and the event may be moved (see <c>EventReschedule.WhyNot</c>).</param>
+/// <param name="Note">Why it cannot be moved, or a note on what moving does (attendees are told); null when there is nothing to say.</param>
+/// <param name="Day">The day the event starts, in the display zone.</param>
+/// <param name="Time">The start time in the display zone; null for an all-day event.</param>
+public sealed record EventActions(bool CanReschedule, string? Note, DateOnly Day, TimeOnly? Time, Func<DateOnly, TimeOnly?, Task> Reschedule);
+
+/// <summary>Details of one calendar entry, shown in the details pane, with a way to move the event when its source allows.</summary>
 public sealed partial class CalendarEntryDetailsViewModel : ViewModelBase
 {
     public CalendarEntryDetailsViewModel(
         EntryDetails details,
         IReadOnlyList<EventEntry>? overlaps = null,
         Func<AgendaEntry, Task>? open = null,
-        TimeZoneInfo? zone = null)
+        TimeZoneInfo? zone = null,
+        EventActions? actions = null)
     {
+        CanReschedule = actions is { CanReschedule: true };
+        RescheduleNote = actions?.Note ?? string.Empty;
+        IsTimed = actions?.Time is not null;
+        _pickedDay = actions is null ? null : actions.Day.ToDateTime(TimeOnly.MinValue);
+        _pickedTime = actions?.Time?.ToTimeSpan();
+        RescheduleCommand = new AsyncRelayCommand(
+            () => actions is not null && _pickedDay is { } day
+                ? actions.Reschedule(DateOnly.FromDateTime(day), IsTimed && _pickedTime is { } time ? TimeOnly.FromTimeSpan(time) : null)
+                : Task.CompletedTask);
         Overlaps = [.. (overlaps ?? []).Select(o => new OverlapLine(
             string.IsNullOrWhiteSpace(o.Title) ? "(no title)" : o.Title,
             o.TimeRangeText(zone ?? TimeZoneInfo.Local),
@@ -36,6 +55,33 @@ public sealed partial class CalendarEntryDetailsViewModel : ViewModelBase
     }
 
     private readonly EntryDetails _details;
+    private DateTime? _pickedDay;
+    private TimeSpan? _pickedTime;
+
+    /// <summary>Whether the pane offers to move the event.</summary>
+    public bool CanReschedule { get; }
+
+    /// <summary>Why the event cannot be moved, or what moving it does; empty when there is nothing to say.</summary>
+    public string RescheduleNote { get; }
+
+    public bool HasRescheduleNote => RescheduleNote.Length > 0;
+
+    /// <summary>False for an all-day event, which has no start time to pick.</summary>
+    public bool IsTimed { get; }
+
+    public DateTime? PickedDay
+    {
+        get => _pickedDay;
+        set => SetProperty(ref _pickedDay, value);
+    }
+
+    public TimeSpan? PickedTime
+    {
+        get => _pickedTime;
+        set => SetProperty(ref _pickedTime, value);
+    }
+
+    public System.Windows.Input.ICommand RescheduleCommand { get; }
 
     /// <summary>The other events that overlap this one; each opens its own details.</summary>
     public IReadOnlyList<OverlapLine> Overlaps { get; }

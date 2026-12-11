@@ -17,7 +17,9 @@ internal sealed record SyncReply(
 internal sealed record CommandStatus(bool IsOk, int? ErrorCode, string? Error);
 
 /// <summary>One command of the Sync API. <paramref name="Uuid"/> makes a retry of the same command harmless.</summary>
-internal sealed record TodoistCommand(string Type, Guid Uuid, string ItemId);
+/// <param name="Due">For <c>item_update</c>: the new due value as Todoist writes it ("2026-12-14" or "2026-12-14T09:00:00Z"); null clears it. Ignored when <paramref name="SetsDue"/> is false.</param>
+/// <param name="SetsDue">True when the command changes the due value.</param>
+internal sealed record TodoistCommand(string Type, Guid Uuid, string ItemId, string? Due = null, bool SetsDue = false);
 
 /// <summary>
 /// Calls the Todoist Sync API. The host is fixed in code, the token is only ever sent to it as a bearer token, redirects
@@ -160,6 +162,20 @@ internal sealed class TodoistClient(HttpMessageHandler handler, Func<Cancellatio
                 writer.WriteString("uuid", command.Uuid.ToString("D"));
                 writer.WriteStartObject("args");
                 writer.WriteString("id", command.ItemId);
+                if (command.SetsDue)
+                {
+                    if (command.Due is null)
+                    {
+                        writer.WriteNull("due");
+                    }
+                    else
+                    {
+                        writer.WriteStartObject("due");
+                        writer.WriteString("date", command.Due);
+                        writer.WriteEndObject();
+                    }
+                }
+
                 writer.WriteEndObject();
                 writer.WriteEndObject();
             }

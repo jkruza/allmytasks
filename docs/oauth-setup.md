@@ -71,6 +71,10 @@ wrong.
    - `https://www.googleapis.com/auth/calendar.events.readonly`
    - `https://www.googleapis.com/auth/tasks.readonly`
 
+   To let a source move events (the optional "Allow ... to move events" switch, a preview), also add
+   `https://www.googleapis.com/auth/calendar.events`. Without it the switch cannot be used with your client; everything
+   else keeps working.
+
    (If you only want one service you can add only its scopes; the source's Calendar and Tasks switches choose what is
    asked for.)
 5. **Audience → Test users → Add users:** add every Google account that will sign in, **including your own**. While the app

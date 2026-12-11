@@ -320,7 +320,7 @@ public class AuthTests
         var factory = new GoogleFactory(new FakeHandler());
 
         Assert.Equal("google", factory.Kind);
-        Assert.Equal([GoogleFactory.ClientIdField, GoogleFactory.ClientSecretField, GoogleFactory.CalendarField, GoogleFactory.TasksField, "refreshMinutes"], factory.ConfigSchema.Fields.Select(f => f.Key));
+        Assert.Equal([GoogleFactory.ClientIdField, GoogleFactory.ClientSecretField, GoogleFactory.CalendarField, GoogleFactory.TasksField, GoogleFactory.AllowChangesField, "refreshMinutes"], factory.ConfigSchema.Fields.Select(f => f.Key));
         Assert.Equal(FieldKind.Password, factory.ConfigSchema.Fields.Single(f => f.Key == GoogleFactory.ClientSecretField).Kind);
     }
 

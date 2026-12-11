@@ -102,3 +102,24 @@ public class SourceDataException : SourceException
     {
     }
 }
+
+/// <summary>
+/// The item was changed in the source after the user last saw it, so a write was not sent. The change is shown as
+/// failed; retrying it sends it anyway (the user's value then wins).
+/// </summary>
+public class SourceConflictException : SourceException
+{
+    public SourceConflictException()
+    {
+    }
+
+    public SourceConflictException(string message)
+        : base(message)
+    {
+    }
+
+    public SourceConflictException(string message, Exception innerException)
+        : base(message, innerException)
+    {
+    }
+}

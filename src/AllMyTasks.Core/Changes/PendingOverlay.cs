@@ -1,3 +1,4 @@
+using AllMyTasks.Core.Calendar;
 using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Tasks;
 
@@ -18,8 +19,20 @@ public static class PendingOverlay
             return tasks;
         }
 
-        // The newest change per task wins. The service keeps at most one, so this only guards against a stale queue.
-        var latest = changes.GroupBy(c => c.Key).ToDictionary(g => g.Key, g => g.MaxBy(c => c.CreatedAt)!);
+        // The newest completion change per task wins. The service keeps at most one, so this only guards against a stale queue.
+        var latest = changes
+            .Where(c => c.Kind is PendingKind.Complete or PendingKind.Reopen)
+            .GroupBy(c => c.Key)
+            .ToDictionary(g => g.Key, g => g.MaxBy(c => c.CreatedAt)!);
+        var dues = new Dictionary<ItemKey, TaskDue?>();
+        foreach (var change in changes.Where(c => c.Kind == PendingKind.SetDue).OrderBy(c => c.CreatedAt))
+        {
+            if (ChangePayload.TryDecodeDue(change.Payload, out var due))
+            {
+                dues[change.Key] = due;
+            }
+        }
+
         var children = tasks.Where(t => t.ParentKey is not null).ToLookup(t => t.ParentKey!);
         var completed = new HashSet<ItemKey>();
         var reopened = new HashSet<ItemKey>();
@@ -48,12 +61,35 @@ public static class PendingOverlay
 
         return
         [
-            .. tasks.Select(t => t switch
+            .. tasks.Select(t =>
             {
-                _ when reopened.Contains(t.Key) && t.IsCompleted => t with { Status = TaskItemStatus.Open, CompletedAt = null },
-                _ when completed.Contains(t.Key) && t.IsOpen => t with { Status = TaskItemStatus.Completed },
-                _ => t,
+                var shown = t switch
+                {
+                    _ when reopened.Contains(t.Key) && t.IsCompleted => t with { Status = TaskItemStatus.Open, CompletedAt = null },
+                    _ when completed.Contains(t.Key) && t.IsOpen => t with { Status = TaskItemStatus.Completed },
+                    _ => t,
+                };
+                return dues.TryGetValue(t.Key, out var due) ? shown with { Due = due } : shown;
             }),
         ];
+    }
+
+    /// <summary>Shows events with their pending moves applied.</summary>
+    public static IReadOnlyList<CalendarEvent> Apply(IReadOnlyList<CalendarEvent> events, IReadOnlyList<PendingChange> changes)
+    {
+        Guard.NotNull(events);
+        Guard.NotNull(changes);
+        var moves = new Dictionary<ItemKey, EventTime>();
+        foreach (var change in changes.Where(c => c.Kind == PendingKind.Reschedule).OrderBy(c => c.CreatedAt))
+        {
+            if (ChangePayload.TryDecodeTime(change.Payload, out EventTime? time) && time is not null)
+            {
+                moves[change.Key] = time;
+            }
+        }
+
+        return moves.Count == 0
+            ? events
+            : [.. events.Select(e => moves.TryGetValue(e.Key, out var time) ? e with { Time = time } : e)];
     }
 }

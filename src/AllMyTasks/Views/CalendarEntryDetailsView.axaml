@@ -19,6 +19,16 @@
         </StackPanel>
         <TextBlock Classes="meta" Text="{Binding MeetingHost}" />
       </StackPanel>
+      <StackPanel IsVisible="{Binding CanReschedule}" Spacing="6">
+        <TextBlock Classes="meta" Text="Move event" />
+        <StackPanel Orientation="Horizontal" Spacing="6">
+          <CalendarDatePicker SelectedDate="{Binding PickedDay}" AutomationProperties.Name="New day" />
+          <TimePicker SelectedTime="{Binding PickedTime}" IsVisible="{Binding IsTimed}" ClockIdentifier="24HourClock" AutomationProperties.Name="New start time" />
+          <Button Content="Move" Command="{Binding RescheduleCommand}" />
+        </StackPanel>
+        <TextBlock Classes="meta" Text="{Binding RescheduleNote}" IsVisible="{Binding HasRescheduleNote}" TextWrapping="Wrap" />
+      </StackPanel>
+      <TextBlock Classes="meta" Text="{Binding RescheduleNote}" IsVisible="{Binding !CanReschedule}" TextWrapping="Wrap" />
       <ItemsControl ItemsSource="{Binding Rows}">
         <ItemsControl.ItemTemplate>
           <DataTemplate x:DataType="core:DetailRow">

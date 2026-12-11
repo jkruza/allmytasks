@@ -5,6 +5,7 @@ using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Providers;
 using AllMyTasks.Core.Storage;
 using AllMyTasks.Core.Sync;
+using AllMyTasks.Core.Tasks;
 
 namespace AllMyTasks.Providers.Todoist.Tests;
 
@@ -84,6 +85,59 @@ public class TodoistWriteTests
         Assert.Equal("item_close", command.GetProperty("type").GetString());
         Assert.Equal(id.ToString("D"), command.GetProperty("uuid").GetString());
         Assert.Equal("42", command.GetProperty("args").GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task A_due_day_is_sent_as_item_update_with_only_the_date_and_never_a_recurrence_text()
+    {
+        var id = Guid.NewGuid();
+        var (handler, source, factory) = Create((_, _) => FakeHandler.Json(Status(id, "\"ok\"")));
+        using var _ = factory;
+
+        var result = await ((IWritableTaskSource)source).SetDueAsync(Task42, new DueDate(new DateOnly(2026, 12, 14)), id, Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        var command = Commands(handler).EnumerateArray().Single();
+        Assert.Equal("item_update", command.GetProperty("type").GetString());
+        Assert.Equal(id.ToString("D"), command.GetProperty("uuid").GetString());
+        var args = command.GetProperty("args");
+        Assert.Equal(["due", "id"], args.EnumerateObject().Select(p => p.Name).Order());
+        Assert.Equal("42", args.GetProperty("id").GetString());
+        var due = args.GetProperty("due");
+        Assert.Equal(["date"], due.EnumerateObject().Select(p => p.Name));
+        Assert.Equal("2026-12-14", due.GetProperty("date").GetString());
+    }
+
+    [Fact]
+    public async Task A_due_time_is_sent_in_utc_and_clearing_sends_null()
+    {
+        var id = Guid.NewGuid();
+        var (handler, source, factory) = Create((_, _) => FakeHandler.Json(Status(id, "\"ok\"")));
+        using var _ = factory;
+        var writable = (IWritableTaskSource)source;
+
+        await writable.SetDueAsync(Task42, new DueDateTime(new DateTimeOffset(2026, 12, 14, 9, 30, 0, TimeSpan.FromHours(1)), "Europe/Warsaw"), id, Ct);
+        await writable.SetDueAsync(Task42, null, id, Ct);
+
+        Assert.Equal("2026-12-14T08:30:00Z", Commands(handler, 0).EnumerateArray().Single().GetProperty("args").GetProperty("due").GetProperty("date").GetString());
+        var cleared = Commands(handler, 1).EnumerateArray().Single().GetProperty("args");
+        Assert.Equal(JsonValueKind.Null, cleared.GetProperty("due").ValueKind);
+    }
+
+    [Fact]
+    public async Task A_refused_or_missing_due_change_is_reported_like_a_refused_completion()
+    {
+        var id = Guid.NewGuid();
+        var (_, missing, f1) = Create((_, _) => FakeHandler.Json(Status(id, """{"error_code":22,"error":"Item not found"}""")));
+        var (_, refused, f2) = Create((_, _) => FakeHandler.Json(Status(id, """{"error_code":15,"error":"Invalid date"}""")));
+        using var _1 = f1;
+        using var _2 = f2;
+
+        var result = await ((IWritableTaskSource)missing).SetDueAsync(Task42, null, id, Ct);
+        var ex = await Assert.ThrowsAsync<SourceException>(() => ((IWritableTaskSource)refused).SetDueAsync(Task42, null, id, Ct));
+
+        Assert.Equal(WriteOutcome.NotFound, result.Outcome);
+        Assert.DoesNotContain(TodoistTests.Secret, ex.Message + ex.Diagnostics, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,11 +1,13 @@
+using System.Globalization;
 using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Providers;
+using AllMyTasks.Core.Tasks;
 using Microsoft.Extensions.Logging;
 
 namespace AllMyTasks.Providers.Todoist;
 
 /// <summary>
-/// A Todoist account the user allowed the app to change: tasks can be completed and reopened. Created instead of
+/// A Todoist account the user allowed the app to change: tasks can be completed and reopened and their due date changed. Created instead of
 /// <see cref="TodoistSource"/> only when the source's <c>allowChanges</c> switch is on.
 /// </summary>
 internal sealed class WritableTodoistSource(
@@ -19,6 +21,7 @@ internal sealed class WritableTodoistSource(
 {
     internal const string CloseCommand = "item_close";
     internal const string UncompleteCommand = "item_uncomplete";
+    internal const string UpdateCommand = "item_update";
 
     public Task<WriteResult> CompleteAsync(ItemKey key, Guid changeId, CancellationToken cancellationToken = default) =>
         SendAsync(CloseCommand, key, changeId, cancellationToken);
@@ -26,7 +29,19 @@ internal sealed class WritableTodoistSource(
     public Task<WriteResult> ReopenAsync(ItemKey key, Guid changeId, CancellationToken cancellationToken = default) =>
         SendAsync(UncompleteCommand, key, changeId, cancellationToken);
 
-    private async Task<WriteResult> SendAsync(string type, ItemKey key, Guid changeId, CancellationToken cancellationToken)
+    public Task<WriteResult> SetDueAsync(ItemKey key, TaskDue? due, Guid changeId, CancellationToken cancellationToken = default) =>
+        SendAsync(UpdateCommand, key, changeId, cancellationToken, setsDue: true, DueText(due));
+
+    /// <summary>Todoist's text for a due value: the day, or the instant in UTC. Never touches the recurrence text.</summary>
+    internal static string? DueText(TaskDue? due) => due switch
+    {
+        null => null,
+        DueDate d => d.Date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        DueDateTime t => t.At.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+        _ => throw new ArgumentException("Unknown due kind.", nameof(due)),
+    };
+
+    private async Task<WriteResult> SendAsync(string type, ItemKey key, Guid changeId, CancellationToken cancellationToken, bool setsDue = false, string? due = null)
     {
         ArgumentNullException.ThrowIfNull(key);
         if (key.SourceId != Id)
@@ -34,7 +49,7 @@ internal sealed class WritableTodoistSource(
             throw new SourceException("The task belongs to another source.");
         }
 
-        var reply = await _client.ExecuteAsync([new TodoistCommand(type, changeId, key.ItemId)], cancellationToken).ConfigureAwait(false);
+        var reply = await _client.ExecuteAsync([new TodoistCommand(type, changeId, key.ItemId, due, setsDue)], cancellationToken).ConfigureAwait(false);
 
         // Whatever happened, the account may have changed, so replies remembered for the next pull are out of date.
         ForgetReplies();
@@ -56,7 +71,7 @@ internal sealed class WritableTodoistSource(
 
         throw new SourceException($"Todoist refused the change{Describe(status)}.")
         {
-            Diagnostics = $"{type}: error code {status.ErrorCode?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "none"}",
+            Diagnostics = $"{type}: error code {status.ErrorCode?.ToString(CultureInfo.InvariantCulture) ?? "none"}",
         };
     }
 

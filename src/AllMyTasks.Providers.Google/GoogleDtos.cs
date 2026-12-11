@@ -44,6 +44,8 @@ internal sealed record CalendarListEntryDto
     public bool Hidden { get; init; }
 
     public bool Deleted { get; init; }
+
+    public string? AccessRole { get; init; }
 }
 
 internal sealed record EventTimeDto
@@ -95,6 +97,8 @@ internal sealed record EventDto
 {
     public string? Id { get; init; }
 
+    public string? Etag { get; init; }
+
     public string? Status { get; init; }
 
     public string? Summary { get; init; }
@@ -131,6 +135,14 @@ internal sealed record EventDto
     public ConferenceDataDto? ConferenceData { get; init; }
 
     public string? HangoutLink { get; init; }
+}
+
+/// <summary>The body of an event move: only the start and the end.</summary>
+internal sealed record EventPatch
+{
+    public EventTimeDto? Start { get; init; }
+
+    public EventTimeDto? End { get; init; }
 }
 
 internal sealed record TaskListDto
@@ -205,7 +217,9 @@ internal sealed record IdTokenClaims
     public string? Sub { get; init; }
 }
 
-[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString)]
+[JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
+[JsonSerializable(typeof(EventDto))]
+[JsonSerializable(typeof(EventPatch))]
 [JsonSerializable(typeof(ListPage<CalendarListEntryDto>))]
 [JsonSerializable(typeof(ListPage<EventDto>))]
 [JsonSerializable(typeof(ListPage<TaskListDto>))]

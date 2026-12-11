@@ -209,7 +209,7 @@ the provider references Core and nothing else.
 
 - Token in the secret store only; never in `SourceConfig`, logs, or exception text.
 - A Todoist token has full read/write access to the account. The setup form says so. The
-  provider calls write commands only for actions the user takes (complete, reopen), and only when
+  provider calls write commands only for actions the user takes (complete, reopen, change or clear the due date), and only when
   the source's `allowChanges` switch is on (off by default). Users who want to limit risk can
   revoke the token in Todoist at any time.
 - Fixed host, TLS required, no cross-host redirects.

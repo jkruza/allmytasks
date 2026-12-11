@@ -318,7 +318,8 @@ public sealed partial class SyncEngine(
         var changed = false;
         foreach (var change in queued)
         {
-            if (source is not IWritableTaskSource writable)
+            var supported = change.Kind == PendingKind.Reschedule ? source is IWritableCalendarSource : source is IWritableTaskSource;
+            if (!supported)
             {
                 // Changes were switched off after the user made this one.
                 await pendingChanges.SaveAsync(change with { State = PendingState.Failed, Error = "Changes are switched off for this source." }, cancellationToken).ConfigureAwait(false);
@@ -328,14 +329,19 @@ public sealed partial class SyncEngine(
 
             try
             {
-                var result = change.Kind == PendingKind.Complete
-                    ? await writable.CompleteAsync(change.Key, change.Id, cancellationToken).ConfigureAwait(false)
-                    : await writable.ReopenAsync(change.Key, change.Id, cancellationToken).ConfigureAwait(false);
+                var result = await SendAsync(source, change, cancellationToken).ConfigureAwait(false);
+                if (result is null)
+                {
+                    await pendingChanges.SaveAsync(change with { Attempts = change.Attempts + 1, State = PendingState.Failed, Error = "The change could not be read back from storage." }, cancellationToken).ConfigureAwait(false);
+                    changed = true;
+                    continue;
+                }
+
                 await pendingChanges.RemoveAsync(change.Id, cancellationToken).ConfigureAwait(false);
                 changed = true;
                 if (result.Outcome == WriteOutcome.NotFound)
                 {
-                    warning ??= "A task you changed no longer exists in the source, so the change was dropped.";
+                    warning ??= "An item you changed no longer exists in the source, so the change was dropped.";
                 }
             }
             catch (Exception ex) when (ex is SourceAuthException or SourceUnavailableException)
@@ -352,6 +358,27 @@ public sealed partial class SyncEngine(
         }
 
         return (warning, changed);
+    }
+
+    private static async Task<WriteResult?> SendAsync(ISource source, PendingChange change, CancellationToken cancellationToken)
+    {
+        switch (change.Kind)
+        {
+            case PendingKind.Complete:
+                return await ((IWritableTaskSource)source).CompleteAsync(change.Key, change.Id, cancellationToken).ConfigureAwait(false);
+            case PendingKind.Reopen:
+                return await ((IWritableTaskSource)source).ReopenAsync(change.Key, change.Id, cancellationToken).ConfigureAwait(false);
+            case PendingKind.SetDue:
+                return ChangePayload.TryDecodeDue(change.Payload, out var due)
+                    ? await ((IWritableTaskSource)source).SetDueAsync(change.Key, due, change.Id, cancellationToken).ConfigureAwait(false)
+                    : null;
+            case PendingKind.Reschedule:
+                return ChangePayload.TryDecodeTime(change.Payload, out EventTime? time) && time is not null
+                    ? await ((IWritableCalendarSource)source).RescheduleAsync(change.Key, time, change.BaseVersion, change.Id, cancellationToken).ConfigureAwait(false)
+                    : null;
+            default:
+                return null;
+        }
     }
 
     private async Task<(int Skipped, string? Warning, bool Changed, bool? Full)> SyncCollectionAsync(

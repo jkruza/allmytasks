@@ -63,7 +63,14 @@ internal sealed class GoogleClient(
         }
     }
 
-    public async Task<T> GetAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken)
+    public Task<T> GetAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, CancellationToken cancellationToken) =>
+        RequestAsync(HttpMethod.Get, url, typeInfo, null, null, cancellationToken);
+
+    /// <summary>Sends a PATCH with a JSON body. <paramref name="ifMatch"/> is the ETag the change is allowed to overwrite; a changed event answers 412.</summary>
+    public Task<T> PatchAsync<T, TBody>(Uri url, TBody body, JsonTypeInfo<TBody> bodyInfo, JsonTypeInfo<T> typeInfo, string? ifMatch, CancellationToken cancellationToken) =>
+        RequestAsync(HttpMethod.Patch, url, typeInfo, JsonSerializer.SerializeToUtf8Bytes(body, bodyInfo), ifMatch, cancellationToken);
+
+    private async Task<T> RequestAsync<T>(HttpMethod method, Uri url, JsonTypeInfo<T> typeInfo, byte[]? body, string? ifMatch, CancellationToken cancellationToken)
     {
         RequireApiHost(url);
         var refreshed = false;
@@ -74,7 +81,7 @@ internal sealed class GoogleClient(
             timeoutSource.CancelAfter(_timeout);
             try
             {
-                return await SendAsync(url, typeInfo, token, timeoutSource.Token).ConfigureAwait(false);
+                return await SendAsync(method, url, typeInfo, token, body, ifMatch, timeoutSource.Token).ConfigureAwait(false);
             }
             catch (SourceUnavailableException ex) when (attempt < MaxAttempts && ex.RetryAfter is { } wait && wait <= MaxInlineWait)
             {
@@ -108,9 +115,20 @@ internal sealed class GoogleClient(
         }
     }
 
-    private async Task<T> SendAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, string token, CancellationToken cancellationToken)
+    private async Task<T> SendAsync<T>(HttpMethod method, Uri url, JsonTypeInfo<T> typeInfo, string token, byte[]? body, string? ifMatch, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new("application/json") { CharSet = "utf-8" };
+        }
+
+        if (ifMatch is not null)
+        {
+            request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+        }
+
         request.Headers.Authorization = new("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.UserAgent.ParseAdd("AllMyTasks/0.1 (gzip)");
@@ -131,8 +149,10 @@ internal sealed class GoogleClient(
                 new SourceUnavailableException("Google asked the app to slow down. It will try again later.") { RetryAfter = RetryAfter(response), Diagnostics = diagnostics },
             403 when reason is "accessNotConfigured" =>
                 new SourceException("The Calendar or Tasks API is not enabled for the Google Cloud project of this app's OAuth client.") { Diagnostics = diagnostics },
+            403 when method != HttpMethod.Get => new SourceException("Google did not allow the change. Edit the source and sign in again to give the app permission to change events.") { Diagnostics = diagnostics },
             403 => new SourceAuthException("Google refused access to this account's data. Edit the source to sign in again and tick every permission.") { Diagnostics = diagnostics },
             404 => new GoogleNotFoundException { Diagnostics = diagnostics },
+            412 => new SourceConflictException("The event was changed in Google after you saw it.") { Diagnostics = diagnostics },
             410 => new SyncStateExpiredException("Google no longer accepts the saved sync position.") { Diagnostics = diagnostics },
             429 or 503 => new SourceUnavailableException($"Google asked the app to slow down or is busy (HTTP {status}). It will try again later.")
             {

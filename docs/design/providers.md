@@ -157,7 +157,11 @@ The task one exists now, with only what completing needs:
 `IWritableTaskSource { CompleteAsync(key, changeId, ct); ReopenAsync(key, changeId, ct); }`, returning
 `WriteResult(Applied | AlreadyInState | NotFound)` and throwing `SourceException` subtypes for failures. A source
 that is read-only, or whose owner did not allow changes, does not implement it. Only Todoist does so far; see
-[complete-tasks.md](complete-tasks.md). The create/update/delete interfaces for events and tasks are still future work.
+[complete-tasks.md](complete-tasks.md). It also has `SetDueAsync(key, due, changeId)` (set or clear the due date), and
+`IWritableCalendarSource { RescheduleAsync(key, newTime, baseVersion, changeId) }` moves an event and throws
+`SourceConflictException` when the source's version differs from `baseVersion`; see [write-support.md](write-support.md).
+Todoist implements the task interface and Google Calendar the calendar one. The create/update/delete interfaces drawn
+above are still future work; the plan is to keep writes this narrow.
 
 What the first release does now to keep this open: items keep the provider's raw payload and version tag
 (ETag / `LastModified`); `Collection.IsReadOnly` exists; the store has room for a pending

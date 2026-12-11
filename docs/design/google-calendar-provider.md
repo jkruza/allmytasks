@@ -1,4 +1,4 @@
-# Google Calendar provider (read-only)
+# Google Calendar provider (read-only; moving events is an opt-in preview)
 
 Tracking issue: [#28](https://github.com/jkruza/allmytasks/issues/28).
 
@@ -20,7 +20,7 @@ Included:
 - List every calendar the account can see (own, subscribed, shared, holidays, birthdays).
 - Sync events of each visible calendar incrementally.
 - Recurring events, moved and cancelled occurrences, all-day events, time zones.
-- Read-only: `CollectionInfo.IsReadOnly = true` for all calendars, whatever the Google access role.
+- Read-only by default: `CollectionInfo.IsReadOnly = true` for all calendars, whatever the Google access role. With the source's `allowChanges` switch on (preview, [write-support.md](write-support.md#first-slice-built)) calendars where the account is owner or writer are writable, the source asks for `calendar.events` instead of `calendar.events.readonly`, and events that are not repeating can be moved (`events.patch` of start and end, conditioned on the ETag).
 
 Not included, documented so absence is a decision:
 

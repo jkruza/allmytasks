@@ -1,7 +1,9 @@
+using AllMyTasks.Core.Calendar;
 using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Providers;
 using AllMyTasks.Core.Storage;
 using AllMyTasks.Core.Sync;
+using AllMyTasks.Core.Tasks;
 
 namespace AllMyTasks.Core.Changes;
 
@@ -20,7 +22,7 @@ public sealed class TaskChangeSnapshot(IReadOnlyList<PendingChange> pending, IRe
 
     public IReadOnlyList<PendingChange> Pending { get; } = pending;
 
-    /// <summary>Whether tasks in the key's collection can be completed and reopened.</summary>
+    /// <summary>Whether items in the key's collection can be changed from the app: tasks completed and re-dated, events moved.</summary>
     public bool CanChange(ItemKey key) => writable.Contains((key.SourceId, key.CollectionId));
 
     public PendingChange? PendingFor(ItemKey key) => Pending.LastOrDefault(c => c.Key == key);
@@ -31,7 +33,7 @@ public sealed class TaskChangeSnapshot(IReadOnlyList<PendingChange> pending, IRe
     public int FailedCount => Pending.Count(c => c.State == PendingState.Failed);
 }
 
-/// <summary>Complete and reopen tasks. Changes show at once and are sent to the source on its next sync.</summary>
+/// <summary>Complete and reopen tasks, change their due date, and move events. Changes show at once and are sent to the source on its next sync.</summary>
 public interface ITaskChangeService
 {
     event EventHandler<TaskChangeEventArgs>? Changed;
@@ -44,7 +46,16 @@ public interface ITaskChangeService
     /// <summary>Queues reopening the task. Throws <see cref="InvalidOperationException"/> if its source does not allow changes.</summary>
     Task ReopenAsync(ItemKey key, CancellationToken cancellationToken = default);
 
-    /// <summary>Gives up a change; the task shows what the source last said.</summary>
+    /// <summary>Queues setting the due date of a task, or clearing it when <paramref name="due"/> is null. Throws <see cref="InvalidOperationException"/> if its source does not allow changes.</summary>
+    Task SetDueAsync(ItemKey key, TaskDue? due, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Queues moving an event. <paramref name="seenVersion"/> is <see cref="ChangePayload.VersionOf"/> of the event the user saw.
+    /// Throws <see cref="InvalidOperationException"/> if its source does not allow changes.
+    /// </summary>
+    Task RescheduleAsync(ItemKey key, EventTime newTime, string? seenVersion, CancellationToken cancellationToken = default);
+
+    /// <summary>Gives up a change; the item shows what the source last said.</summary>
     Task DiscardAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>Queues a failed change again.</summary>
@@ -65,12 +76,10 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
         var collections = await repository.GetCollectionsAsync(cancellationToken).ConfigureAwait(false);
         foreach (var source in await repository.GetSourcesAsync(cancellationToken).ConfigureAwait(false))
         {
-            if (await IsWritableAsync(source, cancellationToken).ConfigureAwait(false))
+            var instance = await TryGetAsync(source, cancellationToken).ConfigureAwait(false);
+            foreach (var collection in collections.Where(c => c.SourceId == source.Id && !c.IsReadOnly && CanWrite(instance, c.Kind)))
             {
-                foreach (var collection in collections.Where(c => c.SourceId == source.Id && c.Kind == CollectionKind.TaskList && !c.IsReadOnly))
-                {
-                    writable.Add((source.Id, collection.Id));
-                }
+                writable.Add((source.Id, collection.Id));
             }
         }
 
@@ -79,9 +88,18 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
 
     public void Dispose() => _gate.Dispose();
 
-    public Task CompleteAsync(ItemKey key, CancellationToken cancellationToken = default) => EnqueueAsync(key, PendingKind.Complete, cancellationToken);
+    public Task CompleteAsync(ItemKey key, CancellationToken cancellationToken = default) => EnqueueAsync(key, PendingKind.Complete, null, null, cancellationToken);
 
-    public Task ReopenAsync(ItemKey key, CancellationToken cancellationToken = default) => EnqueueAsync(key, PendingKind.Reopen, cancellationToken);
+    public Task ReopenAsync(ItemKey key, CancellationToken cancellationToken = default) => EnqueueAsync(key, PendingKind.Reopen, null, null, cancellationToken);
+
+    public Task SetDueAsync(ItemKey key, TaskDue? due, CancellationToken cancellationToken = default) =>
+        EnqueueAsync(key, PendingKind.SetDue, ChangePayload.EncodeDue(due), null, cancellationToken);
+
+    public Task RescheduleAsync(ItemKey key, EventTime newTime, string? seenVersion, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(newTime);
+        return EnqueueAsync(key, PendingKind.Reschedule, ChangePayload.EncodeTime(newTime), seenVersion, cancellationToken);
+    }
 
     public async Task DiscardAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -114,7 +132,9 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
                 return;
             }
 
-            await store.SaveAsync(change with { State = PendingState.Queued, Attempts = 0, Error = null }, cancellationToken).ConfigureAwait(false);
+
+            // After a conflict the user's value is sent anyway: the version check is dropped.
+            await store.SaveAsync(change with { State = PendingState.Queued, Attempts = 0, Error = null, BaseVersion = null }, cancellationToken).ConfigureAwait(false);
             Changed?.Invoke(this, new TaskChangeEventArgs(change.Key.SourceId, needsPush: true));
         }
         finally
@@ -123,13 +143,15 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
         }
     }
 
-    private async Task EnqueueAsync(ItemKey key, PendingKind kind, CancellationToken cancellationToken)
+    private async Task EnqueueAsync(ItemKey key, PendingKind kind, string? payload, string? baseVersion, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(key);
         var info = (await repository.GetSourcesAsync(cancellationToken).ConfigureAwait(false)).FirstOrDefault(s => s.Id == key.SourceId);
         var collection = (await repository.GetCollectionsAsync(cancellationToken).ConfigureAwait(false))
             .FirstOrDefault(c => c.SourceId == key.SourceId && c.Id == key.CollectionId);
-        if (info is null || collection is null or { IsReadOnly: true } || !await IsWritableAsync(info, cancellationToken).ConfigureAwait(false))
+        var wanted = kind == PendingKind.Reschedule ? CollectionKind.Calendar : CollectionKind.TaskList;
+        if (info is null || collection is null or { IsReadOnly: true } || collection.Kind != wanted
+            || !CanWrite(await TryGetAsync(info, cancellationToken).ConfigureAwait(false), wanted))
         {
             throw new InvalidOperationException("This source does not allow changes.");
         }
@@ -139,25 +161,42 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
         try
         {
             var existing = (await store.GetAllAsync(cancellationToken).ConfigureAwait(false)).Where(c => c.Key == key).ToList();
-            if (existing.Any(c => c.Kind == kind && c.State == PendingState.Queued))
+            if (kind is PendingKind.SetDue or PendingKind.Reschedule)
             {
-                return;
-            }
+                // The newest value replaces an older one that was not sent yet; the version the user first saw stays,
+                // because that is what the source has to be compared with. A failed older one is replaced by a fresh attempt.
+                var previous = existing.Where(c => c.Kind == kind).ToList();
+                var firstSeen = previous.FirstOrDefault(c => c.State == PendingState.Queued)?.BaseVersion ?? baseVersion;
+                foreach (var old in previous)
+                {
+                    await store.RemoveAsync(old.Id, cancellationToken).ConfigureAwait(false);
+                }
 
-            // The opposite change is cancelled by this one, so tick then untick sends nothing (the source never saw the
-            // first one, even if it failed). A failed change of the same kind is replaced by a fresh attempt.
-            foreach (var old in existing)
-            {
-                await store.RemoveAsync(old.Id, cancellationToken).ConfigureAwait(false);
-            }
-
-            if (existing.Any(c => c.Kind != kind))
-            {
-                needsPush = false;
+                await store.SaveAsync(new PendingChange(Guid.NewGuid(), key, kind, clock.GetUtcNow(), Payload: payload, BaseVersion: firstSeen), cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                await store.SaveAsync(new PendingChange(Guid.NewGuid(), key, kind, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+                var completion = existing.Where(c => c.Kind is PendingKind.Complete or PendingKind.Reopen).ToList();
+                if (completion.Any(c => c.Kind == kind && c.State == PendingState.Queued))
+                {
+                    return;
+                }
+
+                // The opposite change is cancelled by this one, so tick then untick sends nothing (the source never saw the
+                // first one, even if it failed). A failed change of the same kind is replaced by a fresh attempt.
+                foreach (var old in completion)
+                {
+                    await store.RemoveAsync(old.Id, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (completion.Any(c => c.Kind != kind))
+                {
+                    needsPush = false;
+                }
+                else
+                {
+                    await store.SaveAsync(new PendingChange(Guid.NewGuid(), key, kind, clock.GetUtcNow()), cancellationToken).ConfigureAwait(false);
+                }
             }
         }
         finally
@@ -168,16 +207,23 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
         Changed?.Invoke(this, new TaskChangeEventArgs(key.SourceId, needsPush));
     }
 
-    private async Task<bool> IsWritableAsync(SourceInfo info, CancellationToken cancellationToken)
+    private static bool CanWrite(ISource? source, CollectionKind kind) => kind switch
+    {
+        CollectionKind.TaskList => source is IWritableTaskSource,
+        CollectionKind.Calendar => source is IWritableCalendarSource,
+        _ => false,
+    };
+
+    private async Task<ISource?> TryGetAsync(SourceInfo info, CancellationToken cancellationToken)
     {
         try
         {
-            return await sources.GetAsync(info, cancellationToken).ConfigureAwait(false) is IWritableTaskSource;
+            return await sources.GetAsync(info, cancellationToken).ConfigureAwait(false);
         }
         catch (SourceException)
         {
             // A source this build cannot create (unknown kind) is simply not writable.
-            return false;
+            return null;
         }
     }
 }
