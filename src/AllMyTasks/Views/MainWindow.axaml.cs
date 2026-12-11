@@ -2,12 +2,15 @@ using AllMyTasks.Core.Settings;
 using AllMyTasks.ViewModels;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Threading;
 
 namespace AllMyTasks.Views;
 
 public sealed partial class MainWindow : Window
 {
+    private IInputElement? _beforePalette;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -35,6 +38,25 @@ public sealed partial class MainWindow : Window
         if (DataContext is CalendarShellViewModel shell)
         {
             // Move focus into the pane when it opens so keyboard and screen reader users land in it.
+            shell.Palette.FocusRequested += (_, _) =>
+            {
+                _beforePalette ??= FocusManager?.GetFocusedElement();
+                Dispatcher.UIThread.Post(() =>
+                {
+                    PaletteBox.Focus();
+                    PaletteBox.SelectAll();
+                });
+            };
+            shell.Palette.PropertyChanged += (_, args) =>
+            {
+                // Focus goes back to where it was when the palette closes.
+                if (args.PropertyName == nameof(PaletteViewModel.IsOpen) && !shell.Palette.IsOpen)
+                {
+                    var previous = _beforePalette;
+                    _beforePalette = null;
+                    Dispatcher.UIThread.Post(() => (previous ?? this).Focus());
+                }
+            };
             shell.PropertyChanged += (_, args) =>
             {
                 if (args.PropertyName is nameof(CalendarShellViewModel.IsDetailsOpen) or nameof(CalendarShellViewModel.DetailsWidth))
@@ -87,11 +109,65 @@ public sealed partial class MainWindow : Window
         }
     }
 
-    // Keyboard shortcuts: Ctrl+F (Cmd+F) search, T today, D/W/M/U/A switch view, ←/→ previous/next, R refresh.
+    private async void OnPaletteKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (DataContext is not CalendarShellViewModel { Palette: var palette })
+        {
+            return;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Escape:
+                palette.Close();
+                break;
+            case Key.Down:
+                palette.Move(1);
+                break;
+            case Key.Up:
+                palette.Move(-1);
+                break;
+            case Key.Enter:
+                await palette.RunSelectedAsync();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
+    }
+
+    private async void OnPaletteTapped(object? sender, TappedEventArgs e)
+    {
+        if (DataContext is CalendarShellViewModel { Palette: var palette } && PaletteList.SelectedItem is PaletteRow row)
+        {
+            await palette.RunAsync(row);
+        }
+    }
+
+    // A click outside the panel closes the palette; a click inside it must not.
+    private void OnPaletteBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.Handled && DataContext is CalendarShellViewModel shell)
+        {
+            shell.Palette.Close();
+        }
+    }
+
+    private void OnPalettePanelPressed(object? sender, PointerPressedEventArgs e) => e.Handled = true;
+
+    // Keyboard shortcuts: Ctrl+K (Cmd+K) command palette, Ctrl+F (Cmd+F) search, T today, D/W/M/U/A switch view, ←/→ previous/next, R refresh.
     // All but search are ignored while typing in a text box.
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
+        if (!e.Handled && e.Key == Key.K && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta) && DataContext is CalendarShellViewModel palette)
+        {
+            palette.OpenPaletteCommand.Execute(null);
+            e.Handled = true;
+            return;
+        }
+
         if (!e.Handled && e.Key == Key.F && (e.KeyModifiers is KeyModifiers.Control or KeyModifiers.Meta) && DataContext is CalendarShellViewModel searching)
         {
             searching.OpenSearchCommand.Execute(null);

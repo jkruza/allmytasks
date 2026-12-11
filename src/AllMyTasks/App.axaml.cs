@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using AllMyTasks.Core.About;
 using AllMyTasks.Core.Autostart;
 using AllMyTasks.Core.Changes;
+using AllMyTasks.Core.Commands;
 using AllMyTasks.Core.Diagnostics;
 using AllMyTasks.Core.Reminders;
 using AllMyTasks.Core.Samples;
@@ -165,7 +166,8 @@ public sealed partial class App : Application
                     var sample = await registry.AddAsync(SampleSourceFactory.KindName, "Sample data", new Dictionary<string, string>());
                     await shell!.OnCollectionsChangedAsync();
                     _ = engine.SyncSourceAsync(sample.Id);
-                }));
+                }),
+            new RecentCommands(settings));
 
         var window = new MainWindow { DataContext = shell };
         window.Activated += (_, _) => _ = scheduler.OnWindowActivatedAsync();

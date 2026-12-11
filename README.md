@@ -78,6 +78,12 @@ On Linux the tray needs a StatusNotifier/AppIndicator host. KDE, Xfce, Cinnamon 
 *AppIndicator and KStatusNotifierItem Support* extension. Without one the icon does not show, so turn the setting off and
 do not use `--tray`. See [docs/design/system-tray.md](docs/design/system-tray.md).
 
+### Command palette
+
+**Ctrl+K** (**Cmd+K** on macOS) opens a box in which you type to switch view, go to a date (`friday`, `next monday`,
+`in 2 weeks`, `24 dec`, `2026-12-24`), apply a saved filter, open Sources or Settings, or find an event or task. Up and
+Down choose, Enter runs, Esc closes. See [docs/design/command-palette.md](docs/design/command-palette.md).
+
 ### Search and saved filters
 
 **Ctrl+F** (**Cmd+F** on macOS), or the magnifier in the toolbar, searches every event and task in the local cache, with
