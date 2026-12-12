@@ -194,6 +194,9 @@
         <TextBox x:Name="PaletteBox" DockPanel.Dock="Top" Text="{Binding Query}" Watermark="Type a command, a date, a filter or a search…"
                  AutomationProperties.Name="Command palette" KeyDown="OnPaletteKeyDown" />
         <TextBlock DockPanel.Dock="Top" Classes="small" Margin="4,10,4,4" Text="{Binding Hint}" IsVisible="{Binding HasHint}" />
+        <!-- Focus stays in the box while Up/Down move the selection, so this live region says which result is selected. -->
+        <TextBlock DockPanel.Dock="Top" Text="{Binding Announcement}" Height="0" Opacity="0" IsHitTestVisible="False"
+                   AutomationProperties.LiveSetting="Polite" />
         <ListBox x:Name="PaletteList" Margin="0,8,0,0" ItemsSource="{Binding Results}" SelectedIndex="{Binding SelectedIndex}"
                  Tapped="OnPaletteTapped" AutomationProperties.Name="Results">
           <ListBox.ItemTemplate>

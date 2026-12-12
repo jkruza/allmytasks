@@ -470,18 +470,27 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         if (_searchService is not null)
         {
             var found = await _searchService.SearchAsync(new SearchQuery(query, Limit: _paletteItemLimit), _zone, cancellationToken);
-            var items = found.Events.Select(hit => new PaletteCommand(
-                    "event." + hit.Event.Key,
-                    string.IsNullOrWhiteSpace(hit.Event.Title) ? "(no title)" : hit.Event.Title,
-                    () => _ = ShowInCalendarAsync(hit),
-                    PaletteGroup.Item,
-                    Detail: "Event, " + TimeZoneInfo.ConvertTime(hit.Start, _zone).ToString("ddd d MMM", CultureInfo.CurrentCulture)))
-                .Concat(found.Tasks.Select(hit => new PaletteCommand(
-                    "task." + hit.Task.Key,
-                    string.IsNullOrWhiteSpace(hit.Task.Title) ? "(no title)" : hit.Task.Title,
-                    () => _ = ShowTaskDetailsAsync(hit.Task.Key),
-                    PaletteGroup.Item,
-                    Detail: "Task, " + hit.CollectionName)));
+            var events = found.Events.Select(hit => new PaletteCommand(
+                "event." + hit.Event.Key,
+                string.IsNullOrWhiteSpace(hit.Event.Title) ? "(no title)" : hit.Event.Title,
+                () => _ = ShowInCalendarAsync(hit),
+                PaletteGroup.Item,
+                Detail: "Event, " + TimeZoneInfo.ConvertTime(hit.Start, _zone).ToString("ddd d MMM", CultureInfo.CurrentCulture))).ToList();
+            var tasks = found.Tasks.Select(hit => new PaletteCommand(
+                "task." + hit.Task.Key,
+                string.IsNullOrWhiteSpace(hit.Task.Title) ? "(no title)" : hit.Task.Title,
+                () => _ = ShowTaskDetailsAsync(hit.Task.Key),
+                PaletteGroup.Item,
+                Detail: "Task, " + hit.CollectionName)).ToList();
+
+            // Take turns, so five events cannot hide every task (or the other way round); each kind keeps its own order.
+            var items = new List<PaletteCommand>();
+            for (var i = 0; i < Math.Max(events.Count, tasks.Count); i++)
+            {
+                items.AddRange(events.Skip(i).Take(1));
+                items.AddRange(tasks.Skip(i).Take(1));
+            }
+
             results.AddRange(items.Take(_paletteItemLimit));
         }
 

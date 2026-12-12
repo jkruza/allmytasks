@@ -50,8 +50,21 @@ public sealed partial class PaletteViewModel(
 
     public bool HasHint => Hint.Length > 0;
 
+    /// <summary>What a screen reader should say about the selected result; a live region shows it.</summary>
+    [ObservableProperty]
+    public partial string Announcement { get; set; } = string.Empty;
+
     /// <summary>Raised when the window should move focus into the text box.</summary>
     public event EventHandler? FocusRequested;
+
+    /// <summary>
+    /// Raised when the palette closes. <c>true</c> means it was cancelled (Esc, a click outside), so focus should go back to
+    /// where it was; <c>false</c> means a result ran, which may have moved focus itself.
+    /// </summary>
+    public event EventHandler<bool>? Closed;
+
+    partial void OnSelectedIndexChanged(int value) =>
+        Announcement = value >= 0 && value < Results.Count ? $"{Results[value].Spoken}, {value + 1} of {Results.Count}" : string.Empty;
 
     partial void OnHintChanged(string value) => OnPropertyChanged(nameof(HasHint));
 
@@ -82,13 +95,17 @@ public sealed partial class PaletteViewModel(
         FocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>Cancels the palette; focus returns to where it was.</summary>
     [RelayCommand]
-    public void Close()
+    public void Close() => Close(cancelled: true);
+
+    private void Close(bool cancelled)
     {
         _searching?.Cancel();
         IsOpen = false;
         Results.Clear();
         SelectedIndex = -1;
+        Closed?.Invoke(this, cancelled);
     }
 
     /// <summary>Moves the selection by <paramref name="delta"/> rows, wrapping round at both ends.</summary>
@@ -112,19 +129,42 @@ public sealed partial class PaletteViewModel(
         }
 
         var command = Results[index].Command;
-        Close();
+        Close(cancelled: false);
+
+        // Remembering the command is best effort: a failing settings store must not stop it from running.
         if (command.Group == PaletteGroup.Command)
         {
-            await remember(command.Id);
+            try
+            {
+                await remember(command.Id);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                System.Diagnostics.Trace.TraceWarning("Could not remember a palette command: {0}", ex.GetType().Name);
+            }
         }
 
-        command.Run();
+        try
+        {
+            command.Run();
+        }
+        catch (Exception ex)
+        {
+            // Called from async void handlers, where an escaping exception would end the app.
+            System.Diagnostics.Trace.TraceWarning("A palette command failed: {0}", ex.GetType().Name);
+        }
     }
 
-    /// <summary>Runs one result chosen with the pointer.</summary>
+    /// <summary>Runs one result chosen with the pointer. Does nothing when the list changed and the row is gone.</summary>
     public Task RunAsync(PaletteRow row)
     {
-        SelectedIndex = Results.IndexOf(row);
+        var index = Results.IndexOf(row);
+        if (index < 0)
+        {
+            return Task.CompletedTask;
+        }
+
+        SelectedIndex = index;
         return RunSelectedAsync();
     }
 
@@ -141,6 +181,19 @@ public sealed partial class PaletteViewModel(
         }
         catch (OperationCanceledException)
         {
+            return;
+        }
+        catch (Exception ex)
+        {
+            // Say so rather than keep showing results for an older query.
+            System.Diagnostics.Trace.TraceWarning("The palette could not look up results: {0}", ex.GetType().Name);
+            if (!source.IsCancellationRequested && IsOpen)
+            {
+                Results.Clear();
+                SelectedIndex = -1;
+                Hint = "Something went wrong while searching. Try typing again.";
+            }
+
             return;
         }
 

@@ -43,8 +43,11 @@ Choosing a date result opens the Day view on that date.
 
 ## Accessibility
 
-Focus moves into the box on open and back to the previous control on close; results are exposed as a list with
-the selected item announced. All commands remain reachable through menus and toolbar; the palette is an addition.
+Focus moves into the box on open and back to the previous control when the palette is cancelled (when a result runs,
+that command decides where focus goes). Results are exposed as a list; because focus stays in the box, a polite live
+region announces the selected result ("Title, detail, 2 of 5"). This has not yet been tried with a screen reader.
+Items alternate between events and tasks so neither kind hides the other. A failing lookup shows a short hint, and a
+failing settings write never stops a command from running. All commands remain reachable through menus and toolbar; the palette is an addition.
 
 ## Core changes
 

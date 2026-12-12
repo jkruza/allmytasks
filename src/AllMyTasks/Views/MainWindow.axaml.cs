@@ -47,13 +47,13 @@ public sealed partial class MainWindow : Window
                     PaletteBox.SelectAll();
                 });
             };
-            shell.Palette.PropertyChanged += (_, args) =>
+            shell.Palette.Closed += (_, cancelled) =>
             {
-                // Focus goes back to where it was when the palette closes.
-                if (args.PropertyName == nameof(PaletteViewModel.IsOpen) && !shell.Palette.IsOpen)
+                // Only a cancelled palette gives focus back; a command that ran (Settings, Search, the details pane) places focus itself.
+                var previous = _beforePalette;
+                _beforePalette = null;
+                if (cancelled)
                 {
-                    var previous = _beforePalette;
-                    _beforePalette = null;
                     Dispatcher.UIThread.Post(() => (previous ?? this).Focus());
                 }
             };
