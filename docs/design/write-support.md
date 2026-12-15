@@ -1,8 +1,9 @@
 # Write support (partly built)
 
 Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: built as an opt-in preview for three
-actions on two providers: Todoist (complete, reopen, change or clear the due date) and Google Calendar (move an
-event). The other providers are still a plan.** See [First slice](#first-slice-built) for what exists and
+actions on three providers: Todoist and Google Tasks (complete, reopen, change or clear the due date) and Google Calendar
+(move an event). The other providers are still a plan.** Google Tasks is the second slice
+([google-tasks-write.md](google-tasks-write.md), [#172](https://github.com/jkruza/allmytasks/issues/172)). See [First slice](#first-slice-built) for what exists and
 [Unverified](#unverified) for what has not been tried on a live account.
 
 The app is a read-only overview ([product-scope.md](product-scope.md)). Write support adds a small, careful set of
@@ -50,10 +51,10 @@ Everything below the "Rules" heading holds for these. What this slice adds to th
   default**, labelled "(preview)". Switching it on makes the source ask for `calendar.events` instead of
   `calendar.events.readonly` (it includes read access); the app records which scopes the saved sign-in was granted, and when
   the source needs more than that it drops the saved refresh token and asks once for a new sign-in in the browser.
-  Switching it off again keeps working with the wider sign-in. Google Tasks stays read-only. Only calendars where the
+  Switching it off again keeps working with the wider sign-in. Google Tasks has its own switch (second slice). Only calendars where the
   account is owner or writer are writable.
   **The project's Google OAuth client must have `calendar.events` on its consent screen** (docs/oauth-setup.md).
-- **Not in this slice:** completion and dates for Google Tasks and Microsoft To Do, moving events in Outlook, CalDAV
+- **Not in this slice:** completion and dates for Microsoft To Do, moving events in Outlook, CalDAV
   `PUT`, Jira and GitLab due dates, repeating events, creating, editing or deleting anything.
 
 ## Scope of writes
@@ -87,7 +88,7 @@ invitations, changing attendees. If one of these is wanted later it needs its ow
 | --- | --- | --- | --- | --- |
 | Todoist | Built (preview) | Built (preview); not for recurring tasks, whose recurrence text is never rewritten | n/a | |
 | Google Calendar | n/a | n/a | Built (preview) for single events; repeating events planned | `calendar.events` scope, asked for only when the source's switch is on |
-| Google Tasks | Planned | Planned | n/a | Needs the broader scope; the project OAuth client must cover it |
+| Google Tasks | Built (preview) | Built (preview); day only | n/a | `tasks` scope, asked for only when the source's own switch is on; see [google-tasks-write.md](google-tasks-write.md) |
 | Microsoft To Do / Outlook | Planned | Planned | Planned | `Tasks.ReadWrite`, `Calendars.ReadWrite`; only events the user organises can be moved |
 | Jira, GitHub, GitLab | Open question | Jira `duedate`, GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
 | iCalendar feed | n/a (feeds are read-only) | n/a | n/a | |
@@ -123,6 +124,7 @@ verified:
 - Google `events.patch` of start and end: a timed event across a clock change, an all-day event, `sendUpdates=all` for an
   organiser, the `If-Match` ETag round trip, and the 403 reason when the saved sign-in has no write scope.
 - The incremental sign-in: switching the Google switch on for an existing source opens the browser once and works after.
+- Google Tasks (second slice): `tasks.patch` with `status` for complete and reopen (`completed: null` on reopen), `due` as midnight UTC, `due: null` to clear, and what the next sync returns; the 403 when the saved sign-in is read-only; tasks that Google Docs or Chat assigned.
 - That Google lets an event be moved while its `updated` time seen by the app is the one from the last sync (the version
   check compares exactly).
 

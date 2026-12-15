@@ -5,11 +5,11 @@ using AllMyTasks.Core.Tasks;
 namespace AllMyTasks.Providers.Google;
 
 /// <summary>Maps Google Tasks lists and tasks to the app's model. Pure: no I/O.</summary>
-internal sealed class TaskMapper(string sourceId)
+internal sealed class TaskMapper(string sourceId, bool allowChanges = false)
 {
     public CollectionInfo? MapList(TaskListDto list) =>
         list.Id is { Length: > 0 } id
-            ? new CollectionInfo(sourceId, id, list.Title ?? string.Empty, CollectionKind.TaskList, Color: null, IsVisible: true, IsReadOnly: true)
+            ? new CollectionInfo(sourceId, id, list.Title ?? string.Empty, CollectionKind.TaskList, Color: null, IsVisible: true, IsReadOnly: !allowChanges)
             : null;
 
     /// <summary>Maps one task. Returns null (with a warning) when it cannot be read.</summary>
