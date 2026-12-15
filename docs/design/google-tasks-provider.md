@@ -107,7 +107,8 @@ and testers, and describe "bring your own client id" (config values `Google:Clie
 | `https://www.googleapis.com/auth/tasks` | Create, update, complete, delete | Only when write support lands; requested then, via incremental authorisation |
 | `openid email profile` | Name the account (`DisplayName`) and tell two accounts apart | yes |
 
-Least privilege: The first release requests read-only. Asking for write access "to be ready" would show a
+Least privilege: the app requests read-only unless the source's `allowTaskChanges` switch is on, which asks for
+`https://www.googleapis.com/auth/tasks` instead (see [google-tasks-write.md](google-tasks-write.md)). The first release requests read-only. Asking for write access "to be ready" would show a
 scarier consent screen for something the app does not do yet.
 
 ### Token storage

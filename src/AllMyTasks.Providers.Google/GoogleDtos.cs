@@ -145,6 +145,28 @@ internal sealed record EventPatch
     public EventTimeDto? End { get; init; }
 }
 
+/// <summary>The body of a task completion: Google sets the completion time itself.</summary>
+internal sealed record TaskCompletePatch
+{
+    public string? Status { get; init; }
+}
+
+/// <summary>The body of a task reopening, which must send an explicit null completion time.</summary>
+internal sealed record TaskReopenPatch
+{
+    public string? Status { get; init; }
+
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Completed { get; init; }
+}
+
+/// <summary>The body of a due date change. A null due is written out, because that is how Google clears it.</summary>
+internal sealed record TaskDuePatch
+{
+    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]
+    public string? Due { get; init; }
+}
+
 internal sealed record TaskListDto
 {
     public string? Id { get; init; }
@@ -220,6 +242,10 @@ internal sealed record IdTokenClaims
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, PropertyNameCaseInsensitive = true, NumberHandling = JsonNumberHandling.AllowReadingFromString, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(EventDto))]
 [JsonSerializable(typeof(EventPatch))]
+[JsonSerializable(typeof(TaskCompletePatch))]
+[JsonSerializable(typeof(TaskReopenPatch))]
+[JsonSerializable(typeof(TaskDuePatch))]
+[JsonSerializable(typeof(TaskDto))]
 [JsonSerializable(typeof(ListPage<CalendarListEntryDto>))]
 [JsonSerializable(typeof(ListPage<EventDto>))]
 [JsonSerializable(typeof(ListPage<TaskListDto>))]

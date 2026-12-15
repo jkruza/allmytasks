@@ -24,7 +24,7 @@ proven on one provider before Google Tasks and Microsoft To Do get it.
 ## Non-goals
 
 - Create, edit, move or delete tasks; calendar events.
-- Google Tasks and Microsoft To Do (follow-ups once this has settled).
+- Microsoft To Do (a follow-up once this has settled). Google Tasks is built: [google-tasks-write.md](google-tasks-write.md).
 - Completing from a notification or the tray (possible with [reminders](reminders.md) later).
 - Showing recently completed tasks; that remains the open question in [todoist-provider.md](todoist-provider.md).
 

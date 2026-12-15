@@ -10,14 +10,14 @@ Todoist, Outlook, Google, Jira, GitHub and GitLab; this app only looks. Built wi
 **Status:** early, and read-only. Working today: iCalendar feeds, CalDAV calendars, Todoist tasks
 (add one with a Todoist API token), personal Microsoft accounts (Outlook calendar and Microsoft To Do) and Google
 accounts (Google Calendar and Google Tasks), Jira Cloud (issues assigned to you, with an API token) and GitHub (issues and pull requests assigned to you or awaiting your review, with a personal access token). The Microsoft, Google, Todoist, GitHub, Jira and GitLab providers have been tried on real accounts. GitLab (gitlab.com or self-managed; issues and merge requests assigned to you or awaiting your review, with a personal access token) is in too; the Inbox view is built, see the [roadmap](docs/design/roadmap.md).
-Todoist tasks can also be completed, reopened and given a new due date from the app once you switch on "Allow All My Tasks to change tasks in Todoist (preview)" for that source, and non-repeating Google Calendar events can be moved once you switch on "Allow All My Tasks to move events in Google Calendar (preview)" (you are asked to sign in to Google once more). These are early previews of write support, off by default, and not yet verified against live accounts; see [write-support.md](docs/design/write-support.md).
+Todoist tasks can also be completed, reopened and given a new due date from the app once you switch on "Allow All My Tasks to change tasks in Todoist (preview)" for that source, and non-repeating Google Calendar events can be moved once you switch on "Allow All My Tasks to move events in Google Calendar (preview)", and Google Tasks can be completed, reopened and given a new due date (day only) once you switch on "Allow All My Tasks to complete and re-date tasks in Google Tasks (preview)" (you are asked to sign in to Google once more). These are early previews of write support, off by default, and not yet verified against live accounts; see [write-support.md](docs/design/write-support.md).
 
 ## Roadmap
 
 - **Built (read-only overview):** a general framework; Todoist, Microsoft Outlook / To Do, Google Calendar /
   Tasks, Jira, GitHub and GitLab; views: calendar grids (day, week, month), Upcoming, All tasks and Inbox (tasks
   without a date).
-- **Partly built:** write support, as opt-in previews: Todoist complete, reopen and due date, and moving Google
+- **Partly built:** write support, as opt-in previews: Todoist and Google Tasks complete, reopen and due date, and moving Google
   Calendar events. **Planned:** the same for other providers, more services (to be chosen), and an in-app sign-in button.
 - **Research (not scheduled):** Windows code signing, macOS packaging, Microsoft work and school accounts, runtime plug-in support, MCP support, and AI summaries and planning with local models.
 
@@ -119,7 +119,7 @@ the corner of the screen is used. See [docs/design/reminders.md](docs/design/rem
 | `src/AllMyTasks.Providers.Jira` | Jira Cloud issues assigned to you (email and API token, read-only) |
 | `src/AllMyTasks.Providers.GitHub` | GitHub issues and pull requests assigned to you or awaiting your review (personal access token, read-only) |
 | `src/AllMyTasks.Providers.GitLab` | GitLab issues and merge requests assigned to you or awaiting your review (personal access token, read-only) |
-| `src/AllMyTasks.Providers.Google` | Google Calendar and Google Tasks (OAuth, read-only unless moving events is allowed) |
+| `src/AllMyTasks.Providers.Google` | Google Calendar and Google Tasks (OAuth, read-only unless changes are allowed) |
 | `src/AllMyTasks.Providers.Microsoft` | Outlook calendar and Microsoft To Do for personal accounts (Microsoft Graph, read-only) |
 | `site/` | The static project page published on GitHub Pages |
 | `tests/` | xUnit tests for Core and each provider |

@@ -43,7 +43,8 @@ public class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISourceCle
         bool tasks,
         ILogger? logger = null,
         TimeProvider? timeProvider = null,
-        bool allowChanges = false)
+        bool allowChanges = false,
+        bool allowTaskChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
         _client = client;
@@ -51,7 +52,7 @@ public class GoogleSource : SourceBase, ICalendarSource, ITaskSource, ISourceCle
         _calendars = calendars;
         _tasks = tasks;
         _eventMapper = new EventMapper(id, allowChanges);
-        _taskMapper = new TaskMapper(id);
+        _taskMapper = new TaskMapper(id, allowTaskChanges);
     }
 
     public Task OnRemovingAsync(CancellationToken cancellationToken = default) => _auth.RevokeAsync(cancellationToken);
