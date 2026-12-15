@@ -59,6 +59,68 @@ public class ReminderSchedulerTests
     private static CalendarEvent Timed(string id, DateTimeOffset start, int minutes = 30) =>
         new(TestData.Key(id), id, new TimedEvent(start, start.AddMinutes(minutes)));
 
+    private static TaskItem Rent() => new(TestData.Key("Pay rent"), "Pay rent", Due: new DueDateTime(Start.AddMinutes(-5)));
+
+    [Fact]
+    public async Task Start_waits_for_the_first_sync_so_a_task_completed_elsewhere_is_not_announced()
+    {
+        var rig = await RigAsync([], [Rent()]);
+        using var scheduler = rig.Create();
+        var sync = new TaskCompletionSource();
+
+        var start = scheduler.StartAsync(sync.Task);
+        Assert.False(start.IsCompleted);
+        Assert.Empty(rig.Notifier.Shown);
+
+        await rig.Holder.Store.ApplyAsync("s", "c", SyncResult.Snapshot<TaskItem>([Rent() with { Status = TaskItemStatus.Completed }], new SyncState("y")), Ct);
+        sync.SetResult();
+        await start;
+
+        Assert.Empty(rig.Notifier.Shown);
+    }
+
+    [Fact]
+    public async Task Start_announces_a_task_that_is_still_due_after_the_sync()
+    {
+        var rig = await RigAsync([], [Rent()]);
+        using var scheduler = rig.Create();
+
+        await scheduler.StartAsync(Task.CompletedTask);
+
+        Assert.Equal("Pay rent", Assert.Single(rig.Notifier.Shown).Title);
+    }
+
+    [Fact]
+    public async Task Start_falls_back_to_the_cache_when_the_sync_hangs_or_fails()
+    {
+        var rig = await RigAsync([], [Rent()]);
+        using var hung = rig.Create();
+        await hung.StartAsync(new TaskCompletionSource().Task, TimeSpan.FromMilliseconds(50));
+        Assert.Single(rig.Notifier.Shown);
+
+        var rig2 = await RigAsync([], [Rent()]);
+        using var failed = rig2.Create();
+        await failed.StartAsync(Task.FromException(new InvalidOperationException("offline")));
+        Assert.Single(rig2.Notifier.Shown);
+    }
+
+    [Fact]
+    public async Task Ticks_are_deferred_until_start_has_waited_for_the_sync()
+    {
+        var rig = await RigAsync([Timed("Standup", Start.AddMinutes(5))]);
+        using var scheduler = rig.Create();
+        scheduler.DeferUntilStarted();
+
+        await scheduler.TickAsync();
+
+        Assert.Empty(rig.Notifier.Shown);
+        Assert.Null(scheduler.NextWake);
+
+        await scheduler.StartAsync(Task.CompletedTask);
+
+        Assert.Equal("Standup", Assert.Single(rig.Notifier.Shown).Title);
+    }
+
     [Fact]
     public async Task Delivers_a_reminder_when_it_is_due_and_not_before()
     {

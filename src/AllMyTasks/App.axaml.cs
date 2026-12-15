@@ -208,6 +208,7 @@ public sealed partial class App : Application
         var inApp = new InAppNotifier();
         INotifier notifier = OperatingSystem.IsLinux() ? new FallbackNotifier(new LinuxNotifier(new ProcessLauncher()), inApp) : inApp;
         var reminders = new ReminderScheduler(agenda, new SqliteReminderLog(database), notifier, () => appSettings.Current.ToReminderSettings(), zone, clock, log);
+        reminders.DeferUntilStarted();
         reminders.OpenRequested += (_, reminder) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
             tray.Show();
@@ -264,8 +265,12 @@ public sealed partial class App : Application
     private static async Task StartAsync(CalendarShellViewModel shell, SyncScheduler scheduler, ReminderScheduler reminders)
     {
         await shell.InitializeAsync();
-        await reminders.StartAsync();
-        await scheduler.StartAsync();
+
+        // Sync first and let the first reminder check wait for it (bounded), so a task completed elsewhere is not
+        // announced from the stale cache (docs/design/reminders.md).
+        var firstSync = scheduler.StartAsync();
+        await reminders.StartAsync(firstSync);
+        await firstSync;
     }
 
     private static void ShowFatal(IClassicDesktopStyleApplicationLifetime desktop, string heading, string message)

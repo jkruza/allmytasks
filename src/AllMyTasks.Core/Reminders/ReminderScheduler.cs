@@ -16,6 +16,9 @@ public sealed partial class ReminderScheduler : IDisposable
     /// <summary>How far ahead reminders are planned.</summary>
     public static readonly TimeSpan Horizon = TimeSpan.FromHours(36);
 
+    /// <summary>How long the first check after a start waits for the first sync before it uses the cached state.</summary>
+    public static readonly TimeSpan StartupSyncWait = TimeSpan.FromSeconds(15);
+
     /// <summary>The longest the timer sleeps, so a wake from system sleep or a clock change is noticed within this time.</summary>
     public static readonly TimeSpan MaxSleep = TimeSpan.FromMinutes(2);
 
@@ -36,6 +39,7 @@ public sealed partial class ReminderScheduler : IDisposable
     private readonly CancellationTokenSource _stopping = new();
     private ITimer? _timer;
     private int _disposed;
+    private volatile bool _deferred;
 
     public ReminderScheduler(
         IAgendaService agenda,
@@ -63,11 +67,42 @@ public sealed partial class ReminderScheduler : IDisposable
     public DateTimeOffset? NextWake { get; private set; }
 
     /// <summary>Starts the timer and runs the first check (the catch-up after a start).</summary>
-    public async Task StartAsync()
+    public Task StartAsync() => StartAsync(null);
+
+    /// <summary>
+    /// Starts the timer and runs the first check (the catch-up after a start), after <paramref name="syncSettled"/>
+    /// completes, so an item completed, moved or deleted elsewhere is not announced from a stale cache. The wait is
+    /// bounded by <paramref name="timeout"/> (default <see cref="StartupSyncWait"/>); a sync that fails, hangs or never
+    /// finishes only delays the check, which then runs on the last known state.
+    /// </summary>
+    public async Task StartAsync(Task? syncSettled, TimeSpan? timeout = null)
     {
         _timer ??= _clock.CreateTimer(_ => _ = TickAsync(), null, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        if (syncSettled is not null)
+        {
+            try
+            {
+                await syncSettled.WaitAsync(timeout ?? StartupSyncWait, _clock, _stopping.Token).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is TimeoutException or OperationCanceledException or not OutOfMemoryException)
+            {
+                // Slow, failed or cancelled sync: check on the cached state instead of staying silent.
+                if (_stopping.IsCancellationRequested)
+                {
+                    return;
+                }
+            }
+        }
+
+        _deferred = false;
         await TickAsync().ConfigureAwait(false);
     }
+
+    /// <summary>
+    /// Makes <see cref="TickAsync"/> do nothing until <see cref="StartAsync(Task?, TimeSpan?)"/> has waited for the
+    /// first sync, so a source that finishes syncing early cannot trigger a check while others are still stale.
+    /// </summary>
+    public void DeferUntilStarted() => _deferred = true;
 
     /// <summary>
     /// Re-plans and delivers whatever is due, then sets the timer for the next reminder. Called by the timer, and
@@ -75,6 +110,11 @@ public sealed partial class ReminderScheduler : IDisposable
     /// </summary>
     public async Task TickAsync()
     {
+        if (_deferred)
+        {
+            return;
+        }
+
         try
         {
             await _gate.WaitAsync(_stopping.Token).ConfigureAwait(false);
