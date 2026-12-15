@@ -64,6 +64,12 @@ public static class ReminderPlanner
    `Snoozed(until)` or `Dismissed`). Planning skips anything already logged, which is what prevents duplicates.
 4. Prunes log rows for items that ended more than a day ago.
 
+Start-up order: the first sync runs before the first check. `StartAsync` waits for the first sync to settle, at most
+15 seconds (`StartupSyncWait`), then plans and delivers, so an item completed, moved or deleted elsewhere is not
+announced from the stale cache. A sync that fails, hangs or has no network only delays the first check by that
+timeout, which then uses the last known state; nothing is suppressed for good. Until then sync-triggered re-plans are
+deferred, so a source that finishes early cannot trigger a check while others are still stale.
+
 Catch-up: on start and on wake, reminders that were due within the last 15 minutes and are still relevant (event not
 yet ended, task still open) are delivered once; older ones are skipped, and if more than three were skipped a single
 notification says "N reminders missed". This is a constant for now, not a setting.
