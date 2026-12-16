@@ -48,6 +48,7 @@ Two rows in one bordered strip.
   - *Due date*: the due options list.
   - *Priority*: High, Medium, Low, None as checkboxes.
   - *Labels*: comma-separated text and a "must have all of them" checkbox.
+  - *Include subtasks*: a checkbox after the chips, off by default ([subtasks-filter.md](subtasks-filter.md)).
 - A chip with a value is outlined in the accent colour and says what it holds, for example
   `Priority: High, Medium`, so the active filters are readable without opening anything.
 - **Clear filters** appears only while something narrows the list (status other than Open, a

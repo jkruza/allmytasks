@@ -71,6 +71,10 @@ public sealed record DueFilter(IReadOnlySet<DueOption> Options, DateOnly? From =
 /// The All tasks filter. Different filters combine with AND; within one filter, choices combine with OR.
 /// Empty sets mean "no restriction".
 /// </summary>
+/// <param name="IncludeSubtasks">
+/// When false (the default), tasks that have a parent task are left out, because they are planned through their
+/// parent. Subtasks stay visible in the parent's details. See docs/design/subtasks-filter.md.
+/// </param>
 public sealed record TaskFilter(
     TaskStatusFilter Status,
     DueFilter Due,
@@ -78,7 +82,8 @@ public sealed record TaskFilter(
     IReadOnlySet<Priority> Priorities,
     IReadOnlySet<string> Labels,
     bool AllLabels,
-    string? Text)
+    string? Text,
+    bool IncludeSubtasks = false)
 {
     /// <summary>Open tasks, any due value, everything else unrestricted.</summary>
     public static TaskFilter Default { get; } = new(
@@ -100,7 +105,8 @@ public sealed record TaskFilter(
     public bool Matches(TaskItem task, DateTimeOffset now, TimeZoneInfo zone)
     {
         ArgumentNullException.ThrowIfNull(task);
-        return MatchesStatus(task)
+        return (IncludeSubtasks || task.ParentKey is null)
+            && MatchesStatus(task)
             && Due.Matches(task, now, zone)
             && (Collections.Count == 0 || Collections.Contains(new CollectionRef(task.Key.SourceId, task.Key.CollectionId)))
             && (Priorities.Count == 0 || Priorities.Contains(task.Priority))

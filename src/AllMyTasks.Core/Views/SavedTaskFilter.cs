@@ -23,6 +23,7 @@ public sealed record SavedTaskFilter(Guid Id, string Name, TaskFilter Filter, Ta
             && Grouping == grouping
             && Filter.Status == filter.Status
             && Filter.AllLabels == filter.AllLabels
+            && Filter.IncludeSubtasks == filter.IncludeSubtasks
             && (Filter.Text ?? string.Empty).Trim() == (filter.Text ?? string.Empty).Trim()
             && Filter.Collections.SetEquals(filter.Collections)
             && Filter.Priorities.SetEquals(filter.Priorities)

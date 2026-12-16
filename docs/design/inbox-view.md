@@ -23,8 +23,8 @@ view of its own, because "what has no date yet" is one of the three questions th
 - The status and due filters are fixed (not editable). Text filter, source/collection, priority and label
   filters still work, because narrowing an inbox is useful.
 - A count of matching tasks is shown on the switcher entry, so a growing inbox is noticed without opening it.
-- Subtasks follow the rule for All tasks: nested under the parent, or shown at top level when the parent is
-  filtered out.
+- Subtasks are left out by default (they are planned through their parent) and are included, with the usual
+  nesting, by the **Include subtasks** filter ([subtasks-filter.md](subtasks-filter.md)). The count follows the filter.
 - Empty state: "Nothing without a date. Everything open has one."
 - Read-only: the checkbox appears only when a source has opted in to changes ([write-support.md](write-support.md)).
 

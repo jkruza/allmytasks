@@ -88,6 +88,7 @@
               </Flyout>
             </DropDownButton.Flyout>
           </DropDownButton>
+          <CheckBox Content="Include subtasks" IsChecked="{Binding IncludeSubtasks}" Margin="0,0,6,4" VerticalAlignment="Top" />
           <Button Classes="tool" Content="Clear filters" IsVisible="{Binding HasActiveFilters}" Command="{Binding ClearFiltersCommand}" Margin="0,0,0,4" />
         </WrapPanel>
         <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">

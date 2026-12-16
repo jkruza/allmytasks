@@ -137,7 +137,7 @@ live and where the user triages everything.
 Rows: checkbox glyph (a button that completes or reopens the task when its source allows changes, see
 [complete-tasks.md](complete-tasks.md); display only otherwise), title, due (date or date+time,
 overdue highlighted), collection badge and colour, priority marker, labels, and a
-subtask indicator. Subtasks nest under their parent (`ParentKey`); a subtask whose parent
+subtask indicator. Subtasks are left out by default ([subtasks-filter.md](subtasks-filter.md)); with **Include subtasks** on, they nest under their parent (`ParentKey`), and a subtask whose parent
 is filtered out is shown at top level so it never disappears. Clicking a row (or Enter on it, or Space where the task cannot be ticked) opens its [details](task-details.md) in the pane.
 
 ### Filtering
@@ -156,6 +156,7 @@ Filters combine with AND; within one filter, multiple choices combine with OR.
 | Source / collection | Multi-select; follows the shared collection visibility |
 | Priority | Any, or one or more of High / Medium / Low / None |
 | Labels | Multi-select; any-of or all-of toggle |
+| Subtasks | Left out (default), or included |
 | Text | Every word must start a word in the title or notes, ignoring case and accents; the same rule as [global search](search-and-saved-filters.md#matching) |
 
 ### Sorting and grouping

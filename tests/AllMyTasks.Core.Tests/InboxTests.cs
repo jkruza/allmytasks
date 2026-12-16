@@ -17,7 +17,9 @@ public class InboxTests
         string? parent = null, DateTimeOffset? start = null, DateTimeOffset? modified = null) =>
         new(new ItemKey("s", collection, id), title, null, due, Status: status, ParentKey: parent is null ? null : new ItemKey("s", collection, parent), Start: start, LastModified: modified);
 
-    private static async Task<(TaskListService Service, string[] Titles)> RunAsync(params TaskItem[] tasks)
+    private static Task<(TaskListService Service, string[] Titles)> RunAsync(params TaskItem[] tasks) => RunAsync(TaskFilter.Inbox, tasks);
+
+    private static async Task<(TaskListService Service, string[] Titles)> RunAsync(TaskFilter filter, params TaskItem[] tasks)
     {
         var store = new InMemoryStore();
         var ct = TestContext.Current.CancellationToken;
@@ -35,7 +37,7 @@ public class InboxTests
         }
 
         var service = new TaskListService(store, store, new FixedClock(Now));
-        var groups = await service.GetAsync(new TaskListQuery(TaskFilter.Inbox, new TaskSort(TaskSortField.LastModified, Descending: true), TaskGrouping.Collection, Utc), ct);
+        var groups = await service.GetAsync(new TaskListQuery(filter, new TaskSort(TaskSortField.LastModified, Descending: true), TaskGrouping.Collection, Utc), ct);
         return (service, [.. groups.SelectMany(g => g.Rows).SelectMany(Flatten).Select(r => r.Task.Title)]);
     }
 
@@ -85,11 +87,27 @@ public class InboxTests
     [Fact]
     public async Task Subtasks_nest_under_their_parent_or_stand_alone_when_the_parent_is_filtered_out()
     {
-        var (_, nested) = await RunAsync(T("p", "parent"), T("c", "child", parent: "p"));
-        var (_, alone) = await RunAsync(T("p", "dated parent", new DueDate(new DateOnly(2026, 11, 3))), T("c", "child", parent: "p"));
+        var withSubtasks = TaskFilter.Inbox with { IncludeSubtasks = true };
+        var (_, nested) = await RunAsync(withSubtasks, T("p", "parent"), T("c", "child", parent: "p"));
+        var (_, alone) = await RunAsync(withSubtasks, T("p", "dated parent", new DueDate(new DateOnly(2026, 11, 3))), T("c", "child", parent: "p"));
 
         Assert.Equal(["parent", "child"], nested);
         Assert.Equal(["child"], alone);
+    }
+
+    [Fact]
+    public async Task Subtasks_of_a_dated_parent_stay_out_of_the_inbox_unless_included()
+    {
+        var parent = T("p", "dated parent", new DueDate(new DateOnly(2026, 11, 3)));
+        var child = T("c", "child", parent: "p");
+
+        var (service, hidden) = await RunAsync(parent, child);
+        var (_, shown) = await RunAsync(TaskFilter.Inbox with { IncludeSubtasks = true }, parent, child);
+
+        Assert.Empty(hidden);
+        Assert.Equal(["child"], shown);
+        Assert.Equal(0, await service.CountAsync(TaskFilter.Inbox, Utc, TestContext.Current.CancellationToken));
+        Assert.Equal(1, await service.CountAsync(TaskFilter.Inbox with { IncludeSubtasks = true }, Utc, TestContext.Current.CancellationToken));
     }
 
     [Fact]
@@ -104,7 +122,7 @@ public class InboxTests
 
         var count = await service.CountAsync(TaskFilter.Inbox, Utc, TestContext.Current.CancellationToken);
 
-        Assert.Equal(3, count);
+        Assert.Equal(2, count);
         Assert.Equal(titles.Length, count);
     }
 
