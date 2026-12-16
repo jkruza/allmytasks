@@ -228,6 +228,10 @@ public sealed partial class TasksViewModel(
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasActiveFilters))]
+    public partial bool IncludeSubtasks { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasActiveFilters))]
     public partial string SearchText { get; set; } = string.Empty;
 
     [ObservableProperty]
@@ -304,7 +308,7 @@ public sealed partial class TasksViewModel(
 
     /// <summary>Whether anything narrows the list beyond the default (open tasks, everything else open).</summary>
     public bool HasActiveFilters =>
-        Status.Value != TaskStatusFilter.Open || IsDueActive || IsPriorityActive || IsLabelsActive || SearchText.Trim().Length > 0
+        Status.Value != TaskStatusFilter.Open || IsDueActive || IsPriorityActive || IsLabelsActive || SearchText.Trim().Length > 0 || IncludeSubtasks
         || _appliedDue is not null || _appliedCollections.Count > 0 || ActiveSaved is not null;
 
     [RelayCommand]
@@ -318,6 +322,7 @@ public sealed partial class TasksViewModel(
             High = Medium = Low = NoPriority = false;
             LabelsText = string.Empty;
             AllLabels = false;
+            IncludeSubtasks = false;
             SearchText = string.Empty;
             _appliedDue = null;
             _appliedCollections = new HashSet<CollectionRef>();
@@ -415,6 +420,7 @@ public sealed partial class TasksViewModel(
             NoPriority = filter.Priorities.Contains(Priority.None);
             LabelsText = string.Join(", ", filter.Labels.Order(StringComparer.CurrentCultureIgnoreCase));
             AllLabels = filter.AllLabels;
+            IncludeSubtasks = filter.IncludeSubtasks;
             SearchText = filter.Text ?? string.Empty;
             ActiveSaved = pruned;
         }
@@ -571,6 +577,7 @@ public sealed partial class TasksViewModel(
             NoPriority = saved.NoPriority;
             LabelsText = saved.Labels;
             AllLabels = saved.AllLabels;
+            IncludeSubtasks = saved.IncludeSubtasks;
 
             // Keep the saved filter that was in use, so what it holds beyond the controls (several due options, collections) still applies.
             if (Guid.TryParse(saved.FilterId, out var id) && _saved.FirstOrDefault(f => f.Id == id) is { } match)
@@ -643,6 +650,8 @@ public sealed partial class TasksViewModel(
 
     partial void OnAllLabelsChanged(bool value) => Refresh();
 
+    partial void OnIncludeSubtasksChanged(bool value) => Refresh();
+
     // Text and labels are re-run on every keystroke, so they are debounced.
     partial void OnSearchTextChanged(string value) => Refresh(debounce: true);
 
@@ -685,7 +694,8 @@ public sealed partial class TasksViewModel(
                 NoPriority,
                 LabelsText,
                 AllLabels,
-                ActiveSaved?.Id.ToString()));
+                ActiveSaved?.Id.ToString(),
+                IncludeSubtasks));
         }
     }
 
@@ -735,11 +745,11 @@ public sealed partial class TasksViewModel(
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         if (_isInbox)
         {
-            return TaskFilter.Inbox with { Priorities = priorities, Labels = labels, AllLabels = AllLabels, Text = SearchText };
+            return TaskFilter.Inbox with { Priorities = priorities, Labels = labels, AllLabels = AllLabels, Text = SearchText, IncludeSubtasks = IncludeSubtasks };
         }
 
         var due = _appliedDue ?? (Due.Value is { } option ? new DueFilter(new HashSet<DueOption> { option }) : DueFilter.Any);
-        return new TaskFilter(Status.Value, due, _appliedCollections, priorities, labels, AllLabels, SearchText);
+        return new TaskFilter(Status.Value, due, _appliedCollections, priorities, labels, AllLabels, SearchText, IncludeSubtasks);
     }
 
     private async Task RunAsync(CancellationToken cancellationToken)

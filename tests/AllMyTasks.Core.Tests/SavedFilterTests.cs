@@ -18,6 +18,7 @@ public class SavedFilterTests
             Labels = new HashSet<string>(["Work", "urgent"], StringComparer.OrdinalIgnoreCase),
             AllLabels = true,
             Text = "report",
+            IncludeSubtasks = true,
         },
         new TaskSort(TaskSortField.Priority, Descending: true),
         TaskGrouping.Collection);
@@ -35,6 +36,7 @@ public class SavedFilterTests
         Assert.Equal(new DateOnly(2026, 11, 1), loaded[0].Filter.Due.From);
         Assert.Equal("report", loaded[0].Filter.Text);
         Assert.True(loaded[0].Filter.AllLabels);
+        Assert.True(loaded[0].Filter.IncludeSubtasks);
         Assert.True(loaded[0].Filter.Labels.Contains("URGENT"));
     }
 

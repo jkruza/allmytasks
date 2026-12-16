@@ -199,7 +199,7 @@ public class TaskListTests
     [Fact]
     public async Task Subtasks_nest_under_their_parent()
     {
-        var groups = await Run([T("p", "parent"), T("c1", "child 1", parent: "p"), T("c2", "child 2", parent: "p"), T("g", "grandchild", parent: "c1")]);
+        var groups = await Run([T("p", "parent"), T("c1", "child 1", parent: "p"), T("c2", "child 2", parent: "p"), T("g", "grandchild", parent: "c1")], With(f => f with { IncludeSubtasks = true }));
 
         var parent = Assert.Single(Assert.Single(groups).Rows);
         Assert.Equal(["child 1", "child 2"], parent.Children.Select(c => c.Task.Title));
@@ -209,7 +209,7 @@ public class TaskListTests
     [Fact]
     public async Task Subtask_whose_parent_is_filtered_out_is_shown_at_top_level()
     {
-        var groups = await Run([T("p", "parent", status: TaskItemStatus.Completed), T("c", "child", parent: "p")]);
+        var groups = await Run([T("p", "parent", status: TaskItemStatus.Completed), T("c", "child", parent: "p")], With(f => f with { IncludeSubtasks = true }));
 
         var row = Assert.Single(Assert.Single(groups).Rows);
         Assert.Equal("child", row.Task.Title);
@@ -218,11 +218,28 @@ public class TaskListTests
     [Fact]
     public async Task Parent_cycles_do_not_hang_or_lose_tasks()
     {
-        var groups = await Run([T("a", "a", parent: "b"), T("b", "b", parent: "a")]);
+        var groups = await Run([T("a", "a", parent: "b"), T("b", "b", parent: "a")], With(f => f with { IncludeSubtasks = true }));
 
         // Each is the other's parent, so neither is a root: nothing loops, nothing is lost, nothing shows twice.
         var all = groups.SelectMany(g => g.Rows).SelectMany(Flatten).Select(r => r.Task.Title).Order().ToList();
         Assert.Equal(["a", "b"], all);
+    }
+
+    [Fact]
+    public async Task Subtasks_are_left_out_by_default()
+    {
+        var groups = await Run([T("p", "parent", new DueDate(Today.AddDays(1))), T("c", "child", parent: "p"), T("o", "other")]);
+
+        Assert.Equal(["parent", "other"], Titles(groups));
+    }
+
+    [Fact]
+    public async Task Including_subtasks_brings_them_back()
+    {
+        var groups = await Run([T("p", "parent", new DueDate(Today.AddDays(1))), T("c", "child", parent: "p")], With(f => f with { IncludeSubtasks = true }));
+
+        var parent = Assert.Single(Assert.Single(groups).Rows);
+        Assert.Equal("child", Assert.Single(parent.Children).Task.Title);
     }
 
     private static IEnumerable<TaskRow> Flatten(TaskRow row) => row.Children.SelectMany(Flatten).Prepend(row);

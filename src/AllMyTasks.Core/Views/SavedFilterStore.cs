@@ -120,6 +120,8 @@ public sealed class SavedFilterStore(ISettingsStore settings)
 
         public string? Text { get; init; }
 
+        public bool IncludeSubtasks { get; init; }
+
         public TaskSortField SortField { get; init; } = TaskSortField.Due;
 
         public bool Descending { get; init; }
@@ -138,6 +140,7 @@ public sealed class SavedFilterStore(ISettingsStore settings)
             Priorities = [.. saved.Filter.Priorities],
             Labels = [.. saved.Filter.Labels],
             AllLabels = saved.Filter.AllLabels,
+            IncludeSubtasks = saved.Filter.IncludeSubtasks,
             Text = saved.Filter.Text,
             SortField = saved.Sort.Field,
             Descending = saved.Sort.Descending,
@@ -160,7 +163,8 @@ public sealed class SavedFilterStore(ISettingsStore settings)
                 Priorities.ToHashSet(),
                 new HashSet<string>(Labels, StringComparer.OrdinalIgnoreCase),
                 AllLabels,
-                Text);
+                Text,
+                IncludeSubtasks);
             return new SavedTaskFilter(Id, Name, filter, new TaskSort(SortField, Descending), Grouping);
         }
     }

@@ -22,7 +22,8 @@ public sealed record TasksState(
     bool NoPriority,
     string Labels,
     bool AllLabels,
-    string? FilterId = null);
+    string? FilterId = null,
+    bool IncludeSubtasks = false);
 
 /// <summary>Reads and writes small JSON blobs in the settings store. Never throws: preferences are not worth a crash.</summary>
 public sealed class ViewStateStore(ISettingsStore settings)
