@@ -51,6 +51,7 @@ fix whichever is wrong in the same pull request.
 | [site-downloads.md](site-downloads.md) | The download section of the site, filled from the latest release and prerelease at deploy time |
 | [product-scope.md](product-scope.md) | The goal (a read-only overview), what is built, planned and being researched |
 | [jira-provider.md](jira-provider.md) | Jira Cloud issues assigned to me (implemented; not yet tried on a live site) |
+| [jira-write.md](jira-write.md) | Changing the due date of a Jira issue (opt-in preview, third write slice) |
 | [github-provider.md](github-provider.md) | GitHub issues and pull requests assigned to me or awaiting review (implemented, read-only) |
 | [gitlab-provider.md](gitlab-provider.md) | GitLab issues and merge requests, gitlab.com and self-managed (implemented; not yet tried on a live instance) |
 | [hidden-links.md](hidden-links.md) | Details pane shows links as an Open link button with the address as tooltip, not as text |

@@ -16,14 +16,24 @@ public sealed class TaskChangeEventArgs(string sourceId, bool needsPush) : Event
 }
 
 /// <summary>What the views need to know about changes: which tasks can be changed and which changes are waiting.</summary>
-public sealed class TaskChangeSnapshot(IReadOnlyList<PendingChange> pending, IReadOnlySet<(string SourceId, string CollectionId)> writable)
+/// <param name="pending">All queued and failed changes.</param>
+/// <param name="writable">The collections whose items can be changed in some way.</param>
+/// <param name="withoutCompletion">The writable task lists whose source cannot complete tasks (it can only change due dates).</param>
+public sealed class TaskChangeSnapshot(
+    IReadOnlyList<PendingChange> pending,
+    IReadOnlySet<(string SourceId, string CollectionId)> writable,
+    IReadOnlySet<(string SourceId, string CollectionId)>? withoutCompletion = null)
 {
     public static TaskChangeSnapshot Empty { get; } = new([], new HashSet<(string, string)>());
 
     public IReadOnlyList<PendingChange> Pending { get; } = pending;
 
-    /// <summary>Whether items in the key's collection can be changed from the app: tasks completed and re-dated, events moved.</summary>
-    public bool CanChange(ItemKey key) => writable.Contains((key.SourceId, key.CollectionId));
+    /// <summary>Whether items in the key's collection can be changed from the app: tasks completed and reopened, events moved.</summary>
+    public bool CanChange(ItemKey key) =>
+        writable.Contains((key.SourceId, key.CollectionId)) && withoutCompletion?.Contains((key.SourceId, key.CollectionId)) != true;
+
+    /// <summary>Whether the due date of a task in the key's list can be changed from the app, even where it cannot be completed.</summary>
+    public bool CanChangeDue(ItemKey key) => writable.Contains((key.SourceId, key.CollectionId));
 
     public PendingChange? PendingFor(ItemKey key) => Pending.LastOrDefault(c => c.Key == key);
 
@@ -73,6 +83,7 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
     {
         var pending = await store.GetAllAsync(cancellationToken).ConfigureAwait(false);
         var writable = new HashSet<(string, string)>();
+        var withoutCompletion = new HashSet<(string, string)>();
         var collections = await repository.GetCollectionsAsync(cancellationToken).ConfigureAwait(false);
         foreach (var source in await repository.GetSourcesAsync(cancellationToken).ConfigureAwait(false))
         {
@@ -80,10 +91,14 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
             foreach (var collection in collections.Where(c => c.SourceId == source.Id && !c.IsReadOnly && CanWrite(instance, c.Kind)))
             {
                 writable.Add((source.Id, collection.Id));
+                if (collection.Kind == CollectionKind.TaskList && !CanWrite(instance, collection.Kind, TaskChangeKinds.Completion))
+                {
+                    withoutCompletion.Add((source.Id, collection.Id));
+                }
             }
         }
 
-        return new TaskChangeSnapshot(pending, writable);
+        return new TaskChangeSnapshot(pending, writable, withoutCompletion);
     }
 
     public void Dispose() => _gate.Dispose();
@@ -151,7 +166,7 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
             .FirstOrDefault(c => c.SourceId == key.SourceId && c.Id == key.CollectionId);
         var wanted = kind == PendingKind.Reschedule ? CollectionKind.Calendar : CollectionKind.TaskList;
         if (info is null || collection is null or { IsReadOnly: true } || collection.Kind != wanted
-            || !CanWrite(await TryGetAsync(info, cancellationToken).ConfigureAwait(false), wanted))
+            || !CanWrite(await TryGetAsync(info, cancellationToken).ConfigureAwait(false), wanted, NeededChange(kind)))
         {
             throw new InvalidOperationException("This source does not allow changes.");
         }
@@ -207,9 +222,11 @@ public sealed class TaskChangeService(IPendingChangeStore store, ISourceReposito
         Changed?.Invoke(this, new TaskChangeEventArgs(key.SourceId, needsPush));
     }
 
-    private static bool CanWrite(ISource? source, CollectionKind kind) => kind switch
+    private static TaskChangeKinds NeededChange(PendingKind kind) => kind == PendingKind.SetDue ? TaskChangeKinds.DueDate : TaskChangeKinds.Completion;
+
+    private static bool CanWrite(ISource? source, CollectionKind kind, TaskChangeKinds needed = TaskChangeKinds.None) => kind switch
     {
-        CollectionKind.TaskList => source is IWritableTaskSource,
+        CollectionKind.TaskList => source is IWritableTaskSource writable && (writable.SupportedChanges & needed) == needed,
         CollectionKind.Calendar => source is IWritableCalendarSource,
         _ => false,
     };

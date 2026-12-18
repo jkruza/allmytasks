@@ -1,6 +1,6 @@
 # Jira provider
 
-Project `AllMyTasks.Providers.Jira`, source kind `jira`. Implements `ITaskSource` only. Tracking issue:
+Project `AllMyTasks.Providers.Jira`, source kind `jira`. Implements `ITaskSource`; with the opt-in switch it also implements `IWritableTaskSource` for due dates only ([jira-write.md](jira-write.md)). Tracking issue:
 [#71](https://github.com/jkruza/allmytasks/issues/71). **Status: implemented, read-only, tried on a live site.** Everything about
 Jira's API below comes from its public documentation; the provider has since been tried against a live Jira Cloud site (2026-11-11), though the points under [Unverified](#unverified) were not individually recorded.
 What the code does where it differs from the first design is under [Implementation notes](#implementation-notes).
@@ -14,10 +14,10 @@ Included:
 - Each issue becomes a task: key and summary as title, `duedate` as a date-only due date, priority, labels, status
   category, parent (for subtasks), link to the issue, last updated.
 - Each Jira project that has at least one such issue becomes a `TaskList` collection, named by project key and name.
-- Read-only.
+- Read-only, unless the source's "Allow changes" switch is on: then the due date of an issue can be set or cleared ([jira-write.md](jira-write.md)).
 
 Not included: issues the user only reports or watches (an optional extra JQL per source is a possible later refinement),
-sprints and boards, comments, worklogs, custom fields, Jira Server / Data Center, OAuth sign-in, writing back.
+sprints and boards, comments, worklogs, custom fields, Jira Server / Data Center, OAuth sign-in, writing back other than the due date.
 
 ## Authentication
 

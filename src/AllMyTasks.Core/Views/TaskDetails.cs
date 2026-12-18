@@ -15,6 +15,7 @@ namespace AllMyTasks.Core.Views;
 /// <param name="IsOverdue">Open and past due at the time of the query.</param>
 /// <param name="CanChange">Whether the task can be completed and reopened from the app.</param>
 /// <param name="Pending">The change that has not reached the source yet, if any.</param>
+/// <param name="CanChangeDue">Whether the due date can be changed from the app; null means the same as <paramref name="CanChange"/>. Differs for a source that can re-date but not complete tasks.</param>
 public sealed record TaskDetails(
     TaskItem Task,
     string CollectionName,
@@ -24,7 +25,8 @@ public sealed record TaskDetails(
     IReadOnlyList<TaskItem> Subtasks,
     bool IsOverdue,
     bool CanChange = false,
-    PendingChange? Pending = null);
+    PendingChange? Pending = null,
+    bool? CanChangeDue = null);
 
 public interface ITaskDetailsService
 {
@@ -74,6 +76,7 @@ public sealed class TaskDetailsService(IItemStore store, ISourceRepository sourc
             subtasks,
             task.IsOverdue(clock.GetUtcNow(), displayZone),
             changeState.CanChange(key),
-            changeState.PendingFor(key));
+            changeState.PendingFor(key),
+            changeState.CanChangeDue(key));
     }
 }
