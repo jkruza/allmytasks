@@ -14,6 +14,7 @@ public sealed class JiraFactory(HttpMessageHandler? handler = null, ILogger? log
     public const string SiteField = "site";
     public const string EmailField = "email";
     public const string TokenField = "token";
+    public const string AllowChangesField = "allowChanges";
 
     private readonly HttpMessageHandler _handler = handler ?? JiraClient.CreateDefaultHandler();
     private readonly bool _ownsHandler = handler is null;
@@ -36,7 +37,12 @@ public sealed class JiraFactory(HttpMessageHandler? handler = null, ILogger? log
             "API token",
             FieldKind.Password,
             Required: true,
-            Help: "Create one in your Atlassian account settings under Security, API tokens. It gives the same access as your account, so the app only reads with it. It is stored in your system keyring."),
+            Help: "Create one in your Atlassian account settings under Security, API tokens. It gives the same access as your account, so the app only reads with it unless you allow changes below. It is stored in your system keyring."),
+        new SourceConfigField(
+            AllowChangesField,
+            "Allow All My Tasks to change due dates in Jira (preview)",
+            FieldKind.Bool,
+            Help: "Early preview of write support: lets you set or clear the due date of your issues from the app. Needs permission to edit the issues in Jira. It never completes or closes issues. Off by default: the app then only reads."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15. The app shows open issues assigned to you."),
     ],
     "Your Jira Cloud site address, the email of your Atlassian account and an API token from your Atlassian account settings under Security.");
@@ -74,6 +80,8 @@ public sealed class JiraFactory(HttpMessageHandler? handler = null, ILogger? log
             site,
             _ => Task.FromResult(config.Get(EmailField)),
             ct => secrets.GetAsync(sourceId, TokenField, ct));
-        return new JiraSource(sourceId, displayName, client, site, logger);
+        return string.Equals(config.Get(AllowChangesField), "true", StringComparison.OrdinalIgnoreCase)
+            ? new WritableJiraSource(sourceId, displayName, client, site, logger)
+            : new JiraSource(sourceId, displayName, client, site, logger);
     }
 }

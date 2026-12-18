@@ -1,9 +1,10 @@
 # Write support (partly built)
 
 Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: built as an opt-in preview for three
-actions on three providers: Todoist and Google Tasks (complete, reopen, change or clear the due date) and Google Calendar
-(move an event). The other providers are still a plan.** Google Tasks is the second slice
-([google-tasks-write.md](google-tasks-write.md), [#172](https://github.com/jkruza/allmytasks/issues/172)). See [First slice](#first-slice-built) for what exists and
+actions on four providers: Todoist and Google Tasks (complete, reopen, change or clear the due date) and Google Calendar
+(move an event), and Jira (due dates only). The other providers are still a plan.** Google Tasks is the second slice
+([google-tasks-write.md](google-tasks-write.md), [#172](https://github.com/jkruza/allmytasks/issues/172)); Jira due dates the third
+([jira-write.md](jira-write.md), [#179](https://github.com/jkruza/allmytasks/issues/179)). See [First slice](#first-slice-built) for what exists and
 [Unverified](#unverified) for what has not been tried on a live account.
 
 The app is a read-only overview ([product-scope.md](product-scope.md)). Write support adds a small, careful set of
@@ -55,7 +56,7 @@ Everything below the "Rules" heading holds for these. What this slice adds to th
   account is owner or writer are writable.
   **The project's Google OAuth client must have `calendar.events` on its consent screen** (docs/oauth-setup.md).
 - **Not in this slice:** completion and dates for Microsoft To Do, moving events in Outlook, CalDAV
-  `PUT`, Jira and GitLab due dates, repeating events, creating, editing or deleting anything.
+  `PUT`, GitLab due dates, repeating events, creating, editing or deleting anything.
 
 ## Scope of writes
 
@@ -90,7 +91,8 @@ invitations, changing attendees. If one of these is wanted later it needs its ow
 | Google Calendar | n/a | n/a | Built (preview) for single events; repeating events planned | `calendar.events` scope, asked for only when the source's switch is on |
 | Google Tasks | Built (preview) | Built (preview); day only | n/a | `tasks` scope, asked for only when the source's own switch is on; see [google-tasks-write.md](google-tasks-write.md) |
 | Microsoft To Do / Outlook | Planned | Planned | Planned | `Tasks.ReadWrite`, `Calendars.ReadWrite`; only events the user organises can be moved |
-| Jira, GitHub, GitLab | Open question | Jira `duedate`, GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
+| Jira | Not offered (a workflow transition) | Built (preview); day only | n/a | API token, no new scope; own switch; see [jira-write.md](jira-write.md) |
+| GitHub, GitLab | Open question | GitLab `due_date` possible; GitHub has none | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
 | iCalendar feed | n/a (feeds are read-only) | n/a | n/a | |
 | CalDAV | n/a | n/a | Possible | `PUT` with `If-Match`; VTODO is not read yet |
 
@@ -124,6 +126,7 @@ verified:
 - Google `events.patch` of start and end: a timed event across a clock change, an all-day event, `sendUpdates=all` for an
   organiser, the `If-Match` ETag round trip, and the 403 reason when the saved sign-in has no write scope.
 - The incremental sign-in: switching the Google switch on for an existing source opens the browser once and works after.
+- Jira (third slice): see the list in [jira-write.md](jira-write.md#unverified): `duedate` PUT and null, what the 400 and 403 look like.
 - Google Tasks (second slice): `tasks.patch` with `status` for complete and reopen (`completed: null` on reopen), `due` as midnight UTC, `due: null` to clear, and what the next sync returns; the 403 when the saved sign-in is read-only; tasks that Google Docs or Chat assigned.
 - That Google lets an event be moved while its `updated` time seen by the app is the one from the last sync (the version
   check compares exactly).
