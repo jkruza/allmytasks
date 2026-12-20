@@ -20,6 +20,10 @@ internal sealed class WritableSource(string id, params CollectionInfo[] collecti
 
     public List<string> Log { get; } = [];
 
+    public TaskChangeKinds Supported { get; set; } = TaskChangeKinds.All;
+
+    public TaskChangeKinds SupportedChanges => Supported;
+
     public Func<PendingKind, ItemKey, WriteResult> OnWrite { get; set; } = (_, _) => new WriteResult(WriteOutcome.Applied);
 
     public Func<SyncState?, SyncResult<TaskItem>> OnSync { get; set; } = _ => SyncResult.Snapshot<TaskItem>([], new SyncState("t"), confirmedEmpty: true);
@@ -239,6 +243,47 @@ public class ChangeTests
         Assert.False(snapshot.CanChange(K("a", "w")));
         Assert.True(snapshot.CanChange(K("a", "ok")));
         Assert.Empty(await rig.Store.GetAllAsync(Ct));
+    }
+
+    [Fact]
+    public async Task A_source_that_can_only_re_date_offers_the_due_date_but_not_completion()
+    {
+        using var rig = new ServiceRig();
+        await rig.AddAsync(new WritableSource("d") { Supported = TaskChangeKinds.DueDate }, List("d"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Service.CompleteAsync(K("a", "d"), Ct));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Service.ReopenAsync(K("a", "d"), Ct));
+        Assert.Empty(await rig.Store.GetAllAsync(Ct));
+        await rig.Service.SetDueAsync(K("a", "d"), new DueDate(new DateOnly(2026, 12, 20)), Ct);
+        var snapshot = await rig.Service.GetSnapshotAsync(Ct);
+
+        Assert.False(snapshot.CanChange(K("a", "d")));
+        Assert.True(snapshot.CanChangeDue(K("a", "d")));
+        Assert.Equal(PendingKind.SetDue, Assert.Single(await rig.Store.GetAllAsync(Ct)).Kind);
+    }
+
+    [Fact]
+    public async Task A_source_that_can_only_complete_refuses_a_due_date()
+    {
+        using var rig = new ServiceRig();
+        await rig.AddAsync(new WritableSource("c") { Supported = TaskChangeKinds.Completion }, List("c"));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(() => rig.Service.SetDueAsync(K("a", "c"), null, Ct));
+        await rig.Service.CompleteAsync(K("a", "c"), Ct);
+        var snapshot = await rig.Service.GetSnapshotAsync(Ct);
+
+        Assert.True(snapshot.CanChange(K("a", "c")));
+    }
+
+    [Fact]
+    public void The_pane_can_offer_a_due_date_where_it_cannot_offer_completion()
+    {
+        var details = new TaskDetails(Task("a"), "List", null, "Source", null, [], false, CanChange: false, CanChangeDue: true);
+
+        var content = TaskDetailsBuilder.Create(details, Warsaw);
+
+        Assert.False(content.CanChange);
+        Assert.True(content.CanChangeDue);
     }
 
     [Fact]

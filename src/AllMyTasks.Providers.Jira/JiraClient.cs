@@ -65,14 +65,7 @@ internal sealed class JiraClient(
     /// <summary>Returns every open issue assigned to the user, following the page tokens to the last page.</summary>
     public async Task<IReadOnlyList<IssueDto>> SearchAsync(CancellationToken cancellationToken)
     {
-        var email = (await getEmail(cancellationToken).ConfigureAwait(false))?.Trim();
-        var token = (await getToken(cancellationToken).ConfigureAwait(false))?.Trim();
-        if (!IsUsableCredential(email, allowColon: false) || !IsUsableCredential(token))
-        {
-            throw new SourceAuthException("No usable Jira email or API token is stored for this account. Edit the source to enter them again.");
-        }
-
-        var authorization = Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{email}:{token}")));
+        var authorization = await AuthorizationAsync(cancellationToken).ConfigureAwait(false);
         var issues = new List<IssueDto>();
         var seenTokens = new HashSet<string>(StringComparer.Ordinal);
         string? pageToken = null;
@@ -89,6 +82,102 @@ internal sealed class JiraClient(
         }
 
         throw new SourceDataException("Jira returned more pages than the app will read.") { Diagnostics = $"Limit: {MaxPages} pages of {PageSize}" };
+    }
+
+    private async Task<string> AuthorizationAsync(CancellationToken cancellationToken)
+    {
+        var email = (await getEmail(cancellationToken).ConfigureAwait(false))?.Trim();
+        var token = (await getToken(cancellationToken).ConfigureAwait(false))?.Trim();
+        if (!IsUsableCredential(email, allowColon: false) || !IsUsableCredential(token))
+        {
+            throw new SourceAuthException("No usable Jira email or API token is stored for this account. Edit the source to enter them again.");
+        }
+
+        return Convert.ToBase64String(Encoding.UTF8.GetBytes(string.Create(CultureInfo.InvariantCulture, $"{email}:{token}")));
+    }
+
+    /// <summary>
+    /// Sets the due date of an issue (<c>PUT /rest/api/3/issue/{id}</c>), or clears it when <paramref name="due"/> is null.
+    /// Returns false when Jira says the issue does not exist (or the user cannot see it). Other failures throw.
+    /// </summary>
+    public async Task<bool> SetDueDateAsync(string issueId, DateOnly? due, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(issueId) || !issueId.All(char.IsAsciiDigit))
+        {
+            throw new SourceDataException("The issue id is not one Jira would accept.") { Diagnostics = "Issue id is not numeric" };
+        }
+
+        var authorization = await AuthorizationAsync(cancellationToken).ConfigureAwait(false);
+        using var timeoutSource = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeoutSource.CancelAfter(_timeout);
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Put, new Uri(site, "rest/api/3/issue/" + issueId));
+            request.Headers.Authorization = new("Basic", authorization);
+            request.Headers.Accept.ParseAdd("application/json");
+            request.Headers.UserAgent.ParseAdd("AllMyTasks/0.1");
+            request.Content = new ByteArrayContent(DueBody(due));
+            request.Content.Headers.ContentType = new("application/json");
+
+            using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeoutSource.Token).ConfigureAwait(false);
+            if (response.StatusCode == HttpStatusCode.NotFound)
+            {
+                return false;
+            }
+
+            if (response.StatusCode == HttpStatusCode.Forbidden)
+            {
+                // Unlike a search, a refused edit usually means this one issue (no Edit permission), not a bad token.
+                throw new SourceException("Jira did not allow changing this issue. Your account may lack permission to edit it.") { Diagnostics = "HTTP 403" };
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                // The body names the field or the rule, but may hold issue text, so it is never read or kept.
+                throw new SourceException("Jira refused the due date. The field may not be editable for this issue type or project.") { Diagnostics = "HTTP 400" };
+            }
+
+            ThrowForStatus(response);
+            return true;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new SourceUnavailableException("Jira took too long to respond.")
+            {
+                Diagnostics = $"No complete response within {_timeout.TotalSeconds:0} seconds.",
+            };
+        }
+        catch (HttpRequestException ex)
+        {
+            throw new SourceUnavailableException($"Jira could not be reached ({ex.HttpRequestError}).")
+            {
+                Diagnostics = $"HttpRequestError: {ex.HttpRequestError}",
+            };
+        }
+    }
+
+    /// <summary>The request body. Clearing needs a real <c>null</c>, so the JSON is written by hand.</summary>
+    internal static byte[] DueBody(DateOnly? due)
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartObject("fields");
+            if (due is { } day)
+            {
+                writer.WriteString("duedate", day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+            }
+            else
+            {
+                writer.WriteNull("duedate");
+            }
+
+            writer.WriteEndObject();
+            writer.WriteEndObject();
+        }
+
+        return stream.ToArray();
     }
 
     private async Task<SearchResponseDto> GetPageAsync(string authorization, string? pageToken, CancellationToken cancellationToken)
@@ -133,6 +222,14 @@ internal sealed class JiraClient(
         request.Headers.UserAgent.ParseAdd("AllMyTasks/0.1");
 
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        ThrowForStatus(response);
+
+        return Parse(await ReadAsync(response, cancellationToken).ConfigureAwait(false));
+    }
+
+    /// <summary>Maps every failing status to the app's exceptions. Never includes the body, token or address.</summary>
+    private static void ThrowForStatus(HttpResponseMessage response)
+    {
         var status = (int)response.StatusCode;
         if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
         {
@@ -168,8 +265,6 @@ internal sealed class JiraClient(
         {
             throw new SourceException($"Jira answered HTTP {status}.") { Diagnostics = $"HTTP {status}" };
         }
-
-        return Parse(await ReadAsync(response, cancellationToken).ConfigureAwait(false));
     }
 
     internal static TimeSpan? RetryAfter(HttpResponseMessage response)

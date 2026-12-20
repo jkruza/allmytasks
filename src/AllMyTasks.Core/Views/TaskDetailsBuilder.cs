@@ -85,7 +85,7 @@ public static class TaskDetailsBuilder
             details.CanChange,
             details.Pending,
             task.Recurrence is not null,
-            details.CanChange && task.IsOpen && task.Recurrence is null,
+            (details.CanChangeDue ?? details.CanChange) && task.IsOpen && task.Recurrence is null,
             task.Due switch
             {
                 DueDate d => d.Date,

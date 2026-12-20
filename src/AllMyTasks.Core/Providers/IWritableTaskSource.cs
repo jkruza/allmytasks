@@ -20,12 +20,35 @@ public enum WriteOutcome
 /// <param name="Outcome">What happened. Failures are not outcomes: they throw a <see cref="SourceException"/>.</param>
 public sealed record WriteResult(WriteOutcome Outcome);
 
+/// <summary>The kinds of change a writable task source can make to a task.</summary>
+[Flags]
+public enum TaskChangeKinds
+{
+    /// <summary>Nothing.</summary>
+    None = 0,
+
+    /// <summary>Complete and reopen.</summary>
+    Completion = 1,
+
+    /// <summary>Set or clear the due date.</summary>
+    DueDate = 2,
+
+    /// <summary>Both.</summary>
+    All = Completion | DueDate,
+}
+
 /// <summary>
 /// A task source that can complete and reopen tasks and change their due date. A source that is read-only, or whose
 /// owner did not allow changes, does not implement this, and the UI then offers no change for its tasks.
 /// </summary>
 public interface IWritableTaskSource : ITaskSource
 {
+    /// <summary>
+    /// The changes this source makes. A source that supports only some (Jira can change a due date but not complete an
+    /// issue) says so here; the app then offers only those, and the methods of the others are never called.
+    /// </summary>
+    TaskChangeKinds SupportedChanges => TaskChangeKinds.All;
+
     /// <summary>Marks the task done. <paramref name="changeId"/> makes a retry of the same change idempotent where the provider supports it.</summary>
     Task<WriteResult> CompleteAsync(ItemKey key, Guid changeId, CancellationToken cancellationToken = default);
 

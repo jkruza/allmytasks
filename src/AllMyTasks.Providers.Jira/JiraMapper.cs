@@ -7,14 +7,14 @@ using AllMyTasks.Core.Tasks;
 namespace AllMyTasks.Providers.Jira;
 
 /// <summary>Maps Jira issues to the app's model. Pure: no I/O.</summary>
-internal sealed class JiraMapper(string sourceId, Uri site)
+internal sealed class JiraMapper(string sourceId, Uri site, bool readOnly = true)
 {
     internal const int MaxDescriptionDepth = 40;
 
     /// <summary>The project of an issue as a task list named <c>KEY Name</c>, or null when it has no usable project.</summary>
     public CollectionInfo? MapProject(ProjectDto? project) =>
         project is { Id: { Length: > 0 } id }
-            ? new CollectionInfo(sourceId, id, ProjectName(project), CollectionKind.TaskList, IsVisible: true, IsReadOnly: true)
+            ? new CollectionInfo(sourceId, id, ProjectName(project), CollectionKind.TaskList, IsVisible: true, IsReadOnly: readOnly)
             : null;
 
     private static string ProjectName(ProjectDto project) =>

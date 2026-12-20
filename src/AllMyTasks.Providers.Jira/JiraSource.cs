@@ -12,26 +12,39 @@ namespace AllMyTasks.Providers.Jira;
 /// The engine syncs per collection while the search covers the whole site, so one reply is shared by the collections that
 /// ask within a short time.
 /// </summary>
-public sealed class JiraSource : SourceBase, ITaskSource, IDisposable
+public class JiraSource : SourceBase, ITaskSource, IDisposable
 {
     public const string KindName = "jira";
 
     private static readonly TimeSpan MemoLifetime = TimeSpan.FromMinutes(2);
 
-    private readonly JiraClient _client;
+    private protected readonly JiraClient Client;
     private readonly JiraMapper _mapper;
     private readonly Lock _gate = new();
     private Task<IReadOnlyList<IssueDto>>? _memo;
     private DateTimeOffset _memoExpires;
 
-    internal JiraSource(string id, string displayName, JiraClient client, Uri site, ILogger? logger = null, TimeProvider? timeProvider = null)
+    internal JiraSource(string id, string displayName, JiraClient client, Uri site, ILogger? logger = null, TimeProvider? timeProvider = null, bool allowChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
-        _client = client;
-        _mapper = new JiraMapper(id, site);
+        Client = client;
+        _mapper = new JiraMapper(id, site, readOnly: !allowChanges);
     }
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        Client.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Drops the remembered search reply, so the next pull sees what a write changed.</summary>
+    private protected void ForgetReplies()
+    {
+        lock (_gate)
+        {
+            _memo = null;
+        }
+    }
 
     public override async Task<IReadOnlyList<CollectionInfo>> GetCollectionsAsync(CancellationToken cancellationToken = default)
     {
@@ -83,7 +96,7 @@ public sealed class JiraSource : SourceBase, ITaskSource, IDisposable
             if (_memo is null || _memo.IsFaulted || _memo.IsCanceled || _memoExpires <= now)
             {
                 // The request is not cancelled by one caller leaving; the client's own timeout bounds it.
-                _memo = _client.SearchAsync(CancellationToken.None);
+                _memo = Client.SearchAsync(CancellationToken.None);
                 _memoExpires = now + MemoLifetime;
                 var started = _memo;
                 _ = started.ContinueWith(t => Forget(t), CancellationToken.None, TaskContinuationOptions.NotOnRanToCompletion, TaskScheduler.Default);
