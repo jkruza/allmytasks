@@ -37,9 +37,14 @@ internal sealed class WritableGitLabSource(
             throw new SourceException("The task belongs to another source.");
         }
 
-        if (!key.ItemId.StartsWith(_issuePrefix, StringComparison.Ordinal))
+        if (key.ItemId.StartsWith("mr-", StringComparison.Ordinal))
         {
             throw new SourceException("A GitLab merge request has no due date of its own. Its date comes from the milestone.");
+        }
+
+        if (!key.ItemId.StartsWith(_issuePrefix, StringComparison.Ordinal))
+        {
+            throw new SourceDataException("The item id is not one GitLab would accept.") { Diagnostics = "Item id is neither an issue nor a merge request" };
         }
 
         if (!long.TryParse(key.ItemId.AsSpan(_issuePrefix.Length), NumberStyles.None, CultureInfo.InvariantCulture, out var issueId) || issueId <= 0)

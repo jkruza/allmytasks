@@ -1,7 +1,7 @@
 # GitLab provider
 
 Project `AllMyTasks.Providers.GitLab`, source kind `gitlab`. Implements `ITaskSource`; with the opt-in switch it also implements `IWritableTaskSource` for issue due dates only ([gitlab-write.md](gitlab-write.md)). Tracking issue:
-[#73](https://github.com/jkruza/allmytasks/issues/73). **Status: implemented, read-only.** API details come from
+[#73](https://github.com/jkruza/allmytasks/issues/73). **Status: implemented; read-only unless the opt-in due-date switch is on.** API details come from
 GitLab's public documentation and have since been tried against a live instance (2026-11-11); the points under [Unverified](#unverified) were not individually recorded.
 
 ## Scope

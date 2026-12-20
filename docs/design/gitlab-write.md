@@ -48,6 +48,7 @@ merge requests alone; hiding it per task is a possible refinement.
   **that change** with a plain message and leave the source working; they are not treated as a bad token. `401` is an
   authentication failure as for reads; `429` and `5xx` are retried later with `Retry-After`. On reads a 403 is still treated
   as a rejected token, as before.
+- **Lookup failures.** A `404` on the project's issue list (project deleted or no longer visible) is "not found", like a 404 on the `PUT`. A `403` there (for example issues disabled in the project) fails that change only, not the whole source.
 - **No version check.** Issue edits are last-write-wins, as for Todoist and Jira.
 - **Security as for reads.** The token only goes to the configured https host in the `PRIVATE-TOKEN` header, redirects are not
   followed, the request times out after 30 seconds, and no message or diagnostic includes the token, the address or

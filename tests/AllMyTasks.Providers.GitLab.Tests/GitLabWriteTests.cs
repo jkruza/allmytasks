@@ -181,6 +181,37 @@ public class GitLabWriteTests
     }
 
     [Fact]
+    public async Task A_missing_project_on_the_lookup_is_reported_as_not_found()
+    {
+        var (handler, source) = Create(r => r.Method == HttpMethod.Get ? new HttpResponseMessage(HttpStatusCode.NotFound) : Server(r));
+
+        var result = await Writable(source).SetDueAsync(Key, null, Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.NotFound, result.Outcome);
+        Assert.DoesNotContain(handler.Requests, r => r.Method == HttpMethod.Put);
+    }
+
+    [Fact]
+    public async Task A_403_on_the_lookup_fails_that_change_without_blaming_the_token()
+    {
+        var (_, source) = Create(r => r.Method == HttpMethod.Get ? new HttpResponseMessage(HttpStatusCode.Forbidden) : Server(r));
+
+        var ex = await Assert.ThrowsAsync<SourceException>(() => Writable(source).SetDueAsync(Key, null, Guid.NewGuid(), Ct));
+
+        Assert.IsNotType<SourceAuthException>(ex);
+    }
+
+    [Fact]
+    public async Task An_unrecognised_item_id_is_not_taken_for_a_merge_request()
+    {
+        var (handler, source) = Create(Server);
+
+        await Assert.ThrowsAsync<SourceDataException>(() => Writable(source).SetDueAsync(new ItemKey("gl-1", "7", "weird-1"), null, Guid.NewGuid(), Ct));
+
+        Assert.Empty(handler.Requests);
+    }
+
+    [Fact]
     public async Task A_merge_request_has_no_due_date_to_change()
     {
         var (handler, source) = Create(Server);

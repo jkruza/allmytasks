@@ -36,7 +36,7 @@ public sealed class GitLabFactory(HttpMessageHandler? handler = null, ILogger? l
             AllowChangesField,
             "Allow All My Tasks to change due dates in GitLab (preview)",
             FieldKind.Bool,
-            Help: "Early preview of write support: lets you set or clear the due date of your issues from the app. Needs a token with the api scope (read_api cannot write) and permission to edit the issues. Merge requests have no due date of their own and never close or complete anything. Off by default: the app then only reads."),
+            Help: "Early preview of write support: lets you set or clear the due date of your issues from the app. Needs a token with the api scope (read_api cannot write) and permission to edit the issues. Merge requests have no due date of their own. The app never closes or completes anything. Off by default: the app then only reads."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15."),
     ],
     "A personal access token with the read_api scope (Preferences, Access tokens). Leave the address blank for gitlab.com, or enter your own instance.");

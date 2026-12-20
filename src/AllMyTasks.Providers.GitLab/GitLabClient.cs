@@ -69,7 +69,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
     }
 
     /// <summary>Reads every page of a list endpoint. <paramref name="query"/> is an already encoded query string without <c>?</c>.</summary>
-    public async Task<IReadOnlyList<WorkItemDto>> GetListAsync(string endpoint, string query, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<WorkItemDto>> GetListAsync(string endpoint, string query, CancellationToken cancellationToken, bool forWrite = false)
     {
         var result = new List<WorkItemDto>();
         var page = "1";
@@ -80,7 +80,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
                 throw new SourceDataException("GitLab returned more pages than the app reads.") { Diagnostics = $"More than {MaxPages} pages of {endpoint}" };
             }
 
-            var (body, next) = await GetAsync($"{endpoint}?{query}&per_page={PageSize}&page={Uri.EscapeDataString(page)}", cancellationToken).ConfigureAwait(false);
+            var (body, next) = await GetAsync($"{endpoint}?{query}&per_page={PageSize}&page={Uri.EscapeDataString(page)}", cancellationToken, forWrite).ConfigureAwait(false);
             result.AddRange(Deserialize(body, GitLabJson.Default.ListWorkItemDto) ?? []);
             page = next;
         }
@@ -88,7 +88,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
         return result;
     }
 
-    private async Task<(byte[] Body, string NextPage)> GetAsync(string relative, CancellationToken cancellationToken)
+    private async Task<(byte[] Body, string NextPage)> GetAsync(string relative, CancellationToken cancellationToken, bool forWrite = false)
     {
         var token = await getToken(cancellationToken).ConfigureAwait(false);
         if (token is null || !IsUsableToken(token))
@@ -100,7 +100,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
         timeoutSource.CancelAfter(_timeout);
         try
         {
-            return await SendAsync(token, relative, timeoutSource.Token).ConfigureAwait(false);
+            return await SendAsync(token, relative, forWrite, timeoutSource.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -123,7 +123,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
     internal static bool IsUsableToken(string? token) =>
         !string.IsNullOrEmpty(token) && token.All(c => c is > ' ' and < '\u007f');
 
-    private async Task<(byte[] Body, string NextPage)> SendAsync(string token, string relative, CancellationToken cancellationToken)
+    private async Task<(byte[] Body, string NextPage)> SendAsync(string token, string relative, bool forWrite, CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, new Uri(_api, relative));
         request.Headers.TryAddWithoutValidation("PRIVATE-TOKEN", token);
@@ -131,7 +131,13 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
         request.Headers.UserAgent.ParseAdd("AllMyTasks/0.1");
 
         using var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        ThrowForStatus(response, write: false);
+        if (forWrite && response.StatusCode == HttpStatusCode.NotFound)
+        {
+            // The project is gone or no longer visible: for a write that means the issue is gone, not that the API is missing.
+            return ("[]"u8.ToArray(), string.Empty);
+        }
+
+        ThrowForStatus(response, write: forWrite);
 
         var next = response.Headers.TryGetValues("x-next-page", out var values) ? values.FirstOrDefault()?.Trim() ?? string.Empty : string.Empty;
         if (next.Length > 0 && !next.All(char.IsAsciiDigit))
@@ -200,7 +206,8 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
     /// Sets the due date of an issue, or clears it when <paramref name="due"/> is null. <paramref name="issueId"/> is the
     /// instance-wide id the provider stores; the API addresses an issue by project and <c>iid</c>, so the iid is looked up
     /// among the user's open assigned issues of the project first. Returns false when the issue is not there (gone, closed or
-    /// no longer assigned to the user). Other failures throw.
+    /// no longer assigned to the user, or the project is gone). Other failures throw; a 403 on the lookup (for example issues
+    /// disabled in the project) fails that change only.
     /// </summary>
     public async Task<bool> SetIssueDueDateAsync(string projectId, long issueId, DateOnly? due, CancellationToken cancellationToken)
     {
@@ -209,7 +216,7 @@ internal sealed class GitLabClient(Uri baseUrl, HttpMessageHandler handler, Func
             throw new SourceDataException("The project id is not one GitLab would accept.") { Diagnostics = "Project id is not numeric" };
         }
 
-        var mine = await GetListAsync($"projects/{projectId}/issues", "scope=assigned_to_me&state=opened", cancellationToken).ConfigureAwait(false);
+        var mine = await GetListAsync($"projects/{projectId}/issues", "scope=assigned_to_me&state=opened", cancellationToken, forWrite: true).ConfigureAwait(false);
         if (mine.FirstOrDefault(i => i.Id == issueId) is not { Iid: > 0 } issue)
         {
             return false;
