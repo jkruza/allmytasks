@@ -9,30 +9,45 @@ namespace AllMyTasks.Providers.GitLab;
 /// <summary>
 /// A GitLab account on gitlab.com or a self-managed instance (kind <c>gitlab</c>). It shows open issues assigned to the
 /// user and open merge requests assigned to the user or waiting for their review. Each project with at least one such
-/// item is a task list, named by its path. Read-only.
+/// item is a task list, named by its path. Read-only, unless the source's allow-changes switch is on (see <see cref="WritableGitLabSource"/>).
 /// GitLab lists these across projects, not per project, while the engine syncs per collection. So one fetch of the three
 /// lists is shared by every collection asking within a short time, and each sync is a snapshot of its project: an item that
 /// was closed, unassigned or reassigned simply is not in the lists any more.
 /// </summary>
-public sealed class GitLabSource : SourceBase, ITaskSource, IDisposable
+public class GitLabSource : SourceBase, ITaskSource, IDisposable
 {
     public const string KindName = "gitlab";
 
     internal static readonly TimeSpan MemoLifetime = TimeSpan.FromMinutes(2);
 
-    private readonly GitLabClient _client;
+    private protected readonly GitLabClient Client;
+    private readonly bool _allowChanges;
     private readonly GitLabMapper _mapper;
     private readonly Lock _gate = new();
     private Memo? _memo;
 
-    internal GitLabSource(string id, string displayName, GitLabClient client, ILogger? logger = null, TimeProvider? timeProvider = null)
+    internal GitLabSource(string id, string displayName, GitLabClient client, ILogger? logger = null, TimeProvider? timeProvider = null, bool allowChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
-        _client = client;
+        Client = client;
+        _allowChanges = allowChanges;
         _mapper = new GitLabMapper(id);
     }
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        Client.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Drops the remembered lists, so the next pull sees what a write changed.</summary>
+    private protected void ForgetReplies()
+    {
+        lock (_gate)
+        {
+            _memo = null;
+        }
+    }
 
     public override async Task<IReadOnlyList<CollectionInfo>> GetCollectionsAsync(CancellationToken cancellationToken = default)
     {
@@ -40,7 +55,7 @@ public sealed class GitLabSource : SourceBase, ITaskSource, IDisposable
         return
         [
             .. all.GroupBy(m => m.ProjectId)
-                .Select(g => new CollectionInfo(Id, g.Key, g.First().ProjectName, CollectionKind.TaskList, IsVisible: true, IsReadOnly: true))
+                .Select(g => new CollectionInfo(Id, g.Key, g.First().ProjectName, CollectionKind.TaskList, IsVisible: true, IsReadOnly: !_allowChanges))
                 .OrderBy(c => c.DisplayName, StringComparer.OrdinalIgnoreCase),
         ];
     }
@@ -77,12 +92,12 @@ public sealed class GitLabSource : SourceBase, ITaskSource, IDisposable
 
     private async Task<IReadOnlyList<Mapped>> ReadAllAsync(CancellationToken cancellationToken)
     {
-        var user = await _client.GetUsernameAsync(cancellationToken).ConfigureAwait(false);
-        var issues = await _client.GetListAsync("issues", "scope=assigned_to_me&state=opened", cancellationToken).ConfigureAwait(false);
-        var assigned = await _client.GetListAsync("merge_requests", "scope=assigned_to_me&state=opened", cancellationToken).ConfigureAwait(false);
+        var user = await Client.GetUsernameAsync(cancellationToken).ConfigureAwait(false);
+        var issues = await Client.GetListAsync("issues", "scope=assigned_to_me&state=opened", cancellationToken).ConfigureAwait(false);
+        var assigned = await Client.GetListAsync("merge_requests", "scope=assigned_to_me&state=opened", cancellationToken).ConfigureAwait(false);
 
         // The global merge request list defaults to the ones I created; scope=all is needed for the reviewer filter.
-        var reviewing = await _client.GetListAsync("merge_requests", $"scope=all&state=opened&reviewer_username={Uri.EscapeDataString(user)}", cancellationToken).ConfigureAwait(false);
+        var reviewing = await Client.GetListAsync("merge_requests", $"scope=all&state=opened&reviewer_username={Uri.EscapeDataString(user)}", cancellationToken).ConfigureAwait(false);
         var reviewIds = reviewing.Select(r => r.Id).ToHashSet();
 
         var result = new List<Mapped>();

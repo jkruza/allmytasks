@@ -5,7 +5,7 @@ Third slice of [write support](write-support.md), tracked in [#179](https://gith
 on a live Jira site.** The provider itself is described in [jira-provider.md](jira-provider.md).
 
 Chosen by Jarek on #75 ("go with 2"): the next slice should need no new OAuth scopes or app changes, so it is a provider
-that signs in with a personal API token. Jira comes first; GitLab due dates are left for a later slice.
+that signs in with a personal API token. Jira came first; GitLab due dates followed as the fourth slice ([gitlab-write.md](gitlab-write.md)).
 
 ## What it does
 
@@ -59,7 +59,7 @@ One call, `PUT {site}/rest/api/3/issue/{issueId}`, answered `204 No Content`:
 
 ## Not in this slice
 
-GitLab `due_date`, completing or transitioning issues, Microsoft To Do and Outlook, CalDAV, repeating events, and any
+Completing or transitioning issues, Microsoft To Do and Outlook, CalDAV, repeating events, and any
 creating, editing or deleting. GitHub has no due dates and stays read-only.
 
 ## Unverified

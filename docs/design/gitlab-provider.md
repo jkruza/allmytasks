@@ -1,7 +1,7 @@
 # GitLab provider
 
-Project `AllMyTasks.Providers.GitLab`, source kind `gitlab`. Implements `ITaskSource` only. Tracking issue:
-[#73](https://github.com/jkruza/allmytasks/issues/73). **Status: implemented, read-only.** API details come from
+Project `AllMyTasks.Providers.GitLab`, source kind `gitlab`. Implements `ITaskSource`; with the opt-in switch it also implements `IWritableTaskSource` for issue due dates only ([gitlab-write.md](gitlab-write.md)). Tracking issue:
+[#73](https://github.com/jkruza/allmytasks/issues/73). **Status: implemented; read-only unless the opt-in due-date switch is on.** API details come from
 GitLab's public documentation and have since been tried against a live instance (2026-11-11); the points under [Unverified](#unverified) were not individually recorded.
 
 ## Scope
@@ -11,9 +11,9 @@ Included:
 - **gitlab.com and self-managed** instances: the source has a base URL, default `https://gitlab.com`.
 - Open **issues assigned to me**, and open **merge requests assigned to me or awaiting my review**.
 - Each project with at least one such item becomes a `TaskList` collection named by its path with namespace.
-- Read-only.
+- Read-only, unless the source's "Allow changes" switch is on: then the due date of an issue can be set or cleared ([gitlab-write.md](gitlab-write.md)).
 
-Not included: To-Do list items other than review requests (those are covered by the reviewer query), epics, pipelines, boards, writing back, OAuth.
+Not included: To-Do list items other than review requests (those are covered by the reviewer query), epics, pipelines, boards, writing back other than issue due dates, OAuth.
 
 ## Mapping
 
