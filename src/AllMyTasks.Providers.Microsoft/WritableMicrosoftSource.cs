@@ -94,7 +94,7 @@ internal sealed class WritableMicrosoftSource(
         switch (time)
         {
             case AllDayEvent a:
-                var zone = Zones.Resolve(eventZoneName) is not null ? eventZoneName!.Trim() : "UTC";
+                var zone = Zones.Resolve(eventZoneName) is { } z && z.IanaId != "UTC" ? eventZoneName!.Trim() : "UTC";
                 return new EventTimePatch
                 {
                     IsAllDay = true,
