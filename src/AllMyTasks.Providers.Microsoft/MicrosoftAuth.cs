@@ -21,6 +21,10 @@ internal delegate Task BrowserLauncher(Uri address, CancellationToken cancellati
 internal sealed class MicrosoftAuth : IDisposable
 {
     public const string RefreshTokenField = "refresh-token";
+    public const string ScopesField = "granted-scopes";
+    public const string CalendarScope = "Calendars.Read";
+    public const string CalendarWriteScope = "Calendars.ReadWrite";
+    public const string TodoScope = "Tasks.Read";
     internal static readonly Uri AuthorizeUrl = new("https://login.microsoftonline.com/consumers/oauth2/v2.0/authorize");
     internal static readonly Uri TokenUrl = new("https://login.microsoftonline.com/consumers/oauth2/v2.0/token");
     internal static readonly TimeSpan SignInTimeout = TimeSpan.FromMinutes(5);
@@ -32,6 +36,7 @@ internal sealed class MicrosoftAuth : IDisposable
     private readonly ISecretStore _secrets;
     private readonly string? _clientId;
     private readonly string _scope;
+    private readonly string[] _scopes;
     private readonly BrowserLauncher _openBrowser;
     private readonly TimeProvider _time;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -52,7 +57,8 @@ internal sealed class MicrosoftAuth : IDisposable
         _sourceId = sourceId;
         _secrets = secrets;
         _clientId = clientId;
-        _scope = string.Join(' ', scopes.Append("offline_access"));
+        _scopes = [.. scopes];
+        _scope = string.Join(' ', _scopes.Append("offline_access"));
         _openBrowser = openBrowser;
         _time = time ?? TimeProvider.System;
     }
@@ -99,6 +105,13 @@ internal sealed class MicrosoftAuth : IDisposable
             }
 
             var refresh = await _secrets.GetAsync(_sourceId, RefreshTokenField, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrEmpty(refresh) && !Covers(await _secrets.GetAsync(_sourceId, ScopesField, cancellationToken).ConfigureAwait(false), _scopes))
+            {
+                // The source was changed to need more than the saved sign-in allows (changes switched on). Ask once, in the browser.
+                await _secrets.DeleteAsync(_sourceId, RefreshTokenField, CancellationToken.None).ConfigureAwait(false);
+                refresh = null;
+            }
+
             if (!string.IsNullOrEmpty(refresh))
             {
                 return await RedeemAsync(
@@ -121,6 +134,18 @@ internal sealed class MicrosoftAuth : IDisposable
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>
+    /// True when the sign-in saved with <paramref name="saved"/> scopes allows everything in <paramref name="needed"/>. A sign-in saved
+    /// before scopes were recorded is the read-only one; <c>Calendars.ReadWrite</c> includes <c>Calendars.Read</c>.
+    /// </summary>
+    internal static bool Covers(string? saved, IEnumerable<string> needed)
+    {
+        var have = new HashSet<string>(
+            (saved ?? $"User.Read {CalendarScope} {TodoScope}").Split(' ', StringSplitOptions.RemoveEmptyEntries),
+            StringComparer.OrdinalIgnoreCase);
+        return needed.All(n => have.Contains(n) || (n == CalendarScope && have.Contains(CalendarWriteScope)));
     }
 
     internal static bool IsClientId(string? value) => Guid.TryParse(value, out var id) && id != Guid.Empty;
@@ -164,7 +189,7 @@ internal sealed class MicrosoftAuth : IDisposable
                 throw new SourceAuthException("Sign-in to Microsoft was not completed in time. Edit this source and save it to try again.");
             }
 
-            return await RedeemAsync(
+            var access = await RedeemAsync(
                 [
                     KeyValuePair.Create("grant_type", "authorization_code"),
                     KeyValuePair.Create("code", code),
@@ -173,6 +198,8 @@ internal sealed class MicrosoftAuth : IDisposable
                 ],
                 isRefresh: false,
                 cancellationToken).ConfigureAwait(false);
+            await _secrets.SetAsync(_sourceId, ScopesField, string.Join(' ', _scopes), cancellationToken).ConfigureAwait(false);
+            return access;
         }
         finally
         {

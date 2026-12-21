@@ -50,6 +50,8 @@ internal sealed record CalendarDto
     public string? Name { get; init; }
 
     public string? HexColor { get; init; }
+
+    public bool CanEdit { get; init; }
 }
 
 internal sealed record EventDto
@@ -85,6 +87,11 @@ internal sealed record EventDto
 
     public bool IsOrganizer { get; init; }
 
+    /// <summary><c>singleInstance</c>, <c>occurrence</c>, <c>exception</c> or <c>seriesMaster</c>.</summary>
+    public string? Type { get; init; }
+
+    public string? SeriesMasterId { get; init; }
+
     [JsonPropertyName("iCalUId")]
     public string? ICalUid { get; init; }
 
@@ -99,6 +106,16 @@ internal sealed record EventDto
     public string? LastModifiedDateTime { get; init; }
 
     public string? OriginalStartTimeZone { get; init; }
+}
+
+/// <summary>The body of a move: only the times are sent, so nothing else about the event can change.</summary>
+internal sealed record EventTimePatch
+{
+    public DateTimeZoneDto? Start { get; init; }
+
+    public DateTimeZoneDto? End { get; init; }
+
+    public bool IsAllDay { get; init; }
 }
 
 internal sealed record ResponseStatusDto
@@ -263,6 +280,7 @@ internal sealed record TokenResponseDto
 [JsonSerializable(typeof(GraphPage<CalendarDto>))]
 [JsonSerializable(typeof(GraphPage<EventDto>))]
 [JsonSerializable(typeof(EventDto))]
+[JsonSerializable(typeof(EventTimePatch))]
 [JsonSerializable(typeof(GraphPage<TodoListDto>))]
 [JsonSerializable(typeof(GraphPage<TodoTaskDto>))]
 [JsonSerializable(typeof(GraphErrorEnvelope))]

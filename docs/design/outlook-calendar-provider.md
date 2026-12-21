@@ -1,4 +1,4 @@
-# Outlook calendar provider (Microsoft Graph, read-only)
+# Outlook calendar provider (Microsoft Graph, read-only unless moving events is allowed)
 
 Tracking issue: [#32](https://github.com/jkruza/allmytasks/issues/32).
 
@@ -6,8 +6,9 @@ Calendar events from Outlook.com / Hotmail / Live (**personal Microsoft accounts
 API. Project: `AllMyTasks.Providers.Microsoft`, shared with the Microsoft To Do provider
 ([microsoft-todo-provider.md](microsoft-todo-provider.md)).
 
-Status: implemented for personal accounts. Read-only: no event is ever created, changed, answered or
-deleted, and `CollectionInfo.IsReadOnly = true`. **Work and school (Entra ID) accounts are not supported
+Status: implemented for personal accounts. Read-only by default: no event is ever created, answered or
+deleted, and `CollectionInfo.IsReadOnly = true`. The one exception is the opt-in preview that moves single events
+([outlook-write.md](outlook-write.md)), which asks for `Calendars.ReadWrite`. **Work and school (Entra ID) accounts are not supported
 yet**; see [Work and school accounts](#work-and-school-accounts) and [microsoft-work-accounts.md](microsoft-work-accounts.md) for how they are added.
 The code has been tested against recorded-shape fixtures only; it has not yet been run against a live
 account (see [Testing](#testing)).
@@ -111,7 +112,7 @@ The current, fuller steps are in [../oauth-setup.md](../oauth-setup.md); how the
 5. Copy the **Application (client) ID**. Paste it into the source's *Application (client) ID* field, or build
    the app with `AMT_MICROSOFT_CLIENT_ID=<id> dotnet publish ...`.
 
-Least privilege: `Calendars.Read`, never `ReadWrite`, until write support is designed.
+Least privilege: `Calendars.Read`; `Calendars.ReadWrite` only for a source whose "move events" switch is on ([outlook-write.md](outlook-write.md)).
 
 ### Sign-in
 
