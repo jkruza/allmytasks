@@ -102,7 +102,7 @@ internal sealed class WritableMicrosoftSource(
                     End = new DateTimeZoneDto { DateTime = Midnight(a.EndExclusive), TimeZone = zone },
                 };
             case TimedEvent t:
-                var resolved = Zones.Resolve(t.TimeZoneId);
+                var resolved = Zones.Resolve(t.TimeZoneId) ?? Zones.Resolve(eventZoneName);
                 var tz = resolved?.Zone ?? TimeZoneInfo.Utc;
                 var name = resolved?.IanaId ?? "UTC";
                 return new EventTimePatch
