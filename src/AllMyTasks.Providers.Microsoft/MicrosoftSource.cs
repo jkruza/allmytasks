@@ -10,10 +10,10 @@ namespace AllMyTasks.Providers.Microsoft;
 
 /// <summary>
 /// A personal Microsoft account (kind <c>microsoft</c>): Outlook calendars and Microsoft To Do lists through Microsoft Graph,
-/// read-only. Calendars sync with <c>calendarView/delta</c> over a rolling window and are stored as expanded occurrences; task
+/// read-only unless the source allows changes (then <see cref="WritableMicrosoftSource"/>: single events can be moved). Calendars sync with <c>calendarView/delta</c> over a rolling window and are stored as expanded occurrences; task
 /// lists sync with <c>tasks/delta</c>.
 /// </summary>
-public sealed class MicrosoftSource : SourceBase, ICalendarSource, ITaskSource, IDisposable
+public class MicrosoftSource : SourceBase, ICalendarSource, ITaskSource, IDisposable
 {
     public const string KindName = "microsoft";
 
@@ -24,7 +24,7 @@ public sealed class MicrosoftSource : SourceBase, ICalendarSource, ITaskSource, 
     internal const string CalendarPrefer = "outlook.timezone=\"UTC\", outlook.body-content-type=\"text\", IdType=\"ImmutableId\", odata.maxpagesize=100";
     internal const string TodoPrefer = "odata.maxpagesize=100";
 
-    private readonly GraphClient _graph;
+    private protected readonly GraphClient _graph;
     private readonly MicrosoftAuth _auth;
     private readonly bool _calendars;
     private readonly bool _todo;
@@ -40,14 +40,15 @@ public sealed class MicrosoftSource : SourceBase, ICalendarSource, ITaskSource, 
         bool todo,
         TimeZoneInfo displayZone,
         ILogger? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        bool allowChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
         _graph = graph;
         _auth = auth;
         _calendars = calendars;
         _todo = todo;
-        _calendarMapper = new CalendarMapper(id);
+        _calendarMapper = new CalendarMapper(id, allowChanges);
         _todoMapper = new TodoMapper(id, displayZone);
     }
 
@@ -55,6 +56,7 @@ public sealed class MicrosoftSource : SourceBase, ICalendarSource, ITaskSource, 
     {
         _graph.Dispose();
         _auth.Dispose();
+        GC.SuppressFinalize(this);
     }
 
     public override async Task<IReadOnlyList<CollectionInfo>> GetCollectionsAsync(CancellationToken cancellationToken = default)

@@ -49,6 +49,8 @@ secret and no publisher verification are needed.
 9. **API permissions → Add a permission → Microsoft Graph → Delegated permissions**, add:
    `User.Read`, `Calendars.Read`, `Tasks.Read`, `offline_access`. (`openid` and `profile` come with the defaults.) Personal
    accounts consent for themselves, so there is no *Grant admin consent* step.
+   To let a source move Outlook events (the optional "Allow ... to move events in Outlook calendar" switch, a preview), also
+   add `Calendars.ReadWrite`. Without it the switch cannot be used with your app; everything else keeps working.
 10. Paste the client ID into the app, or give it to the build ([below](#maintainers-build-the-clients-into-releases)).
 
 Check: adding the source opens a Microsoft sign-in page that names your app and lists "Read your calendars", "Read your

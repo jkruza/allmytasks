@@ -1,11 +1,12 @@
 # Write support (partly built)
 
 Tracked in [#75](https://github.com/jkruza/allmytasks/issues/75). **Status: built as an opt-in preview for three
-actions on five providers: Todoist and Google Tasks (complete, reopen, change or clear the due date) and Google Calendar
+actions on six providers: Todoist and Google Tasks (complete, reopen, change or clear the due date), Google Calendar and Outlook
 (move an event), and Jira and GitLab (due dates only). The other providers are still a plan.** Google Tasks is the second slice
 ([google-tasks-write.md](google-tasks-write.md), [#172](https://github.com/jkruza/allmytasks/issues/172)); Jira due dates the third
 ([jira-write.md](jira-write.md), [#179](https://github.com/jkruza/allmytasks/issues/179)); GitLab issue due dates the fourth
-([gitlab-write.md](gitlab-write.md), [#181](https://github.com/jkruza/allmytasks/issues/181)). See [First slice](#first-slice-built) for what exists and
+([gitlab-write.md](gitlab-write.md), [#181](https://github.com/jkruza/allmytasks/issues/181)); moving Outlook events the fifth
+([outlook-write.md](outlook-write.md), [#184](https://github.com/jkruza/allmytasks/issues/184)). See [First slice](#first-slice-built) for what exists and
 [Unverified](#unverified) for what has not been tried on a live account.
 
 The app is a read-only overview ([product-scope.md](product-scope.md)). Write support adds a small, careful set of
@@ -56,7 +57,7 @@ Everything below the "Rules" heading holds for these. What this slice adds to th
   Switching it off again keeps working with the wider sign-in. Google Tasks has its own switch (second slice). Only calendars where the
   account is owner or writer are writable.
   **The project's Google OAuth client must have `calendar.events` on its consent screen** (docs/oauth-setup.md).
-- **Not in this slice:** completion and dates for Microsoft To Do, moving events in Outlook, CalDAV
+- **Not in this slice:** completion and dates for Microsoft To Do (not planned, it is being discontinued), CalDAV
   `PUT`, repeating events, creating, editing or deleting anything.
 
 ## Scope of writes
@@ -91,7 +92,8 @@ invitations, changing attendees. If one of these is wanted later it needs its ow
 | Todoist | Built (preview) | Built (preview); not for recurring tasks, whose recurrence text is never rewritten | n/a | |
 | Google Calendar | n/a | n/a | Built (preview) for single events; repeating events planned | `calendar.events` scope, asked for only when the source's switch is on |
 | Google Tasks | Built (preview) | Built (preview); day only | n/a | `tasks` scope, asked for only when the source's own switch is on; see [google-tasks-write.md](google-tasks-write.md) |
-| Microsoft To Do / Outlook | Planned | Planned | Planned | `Tasks.ReadWrite`, `Calendars.ReadWrite`; only events the user organises can be moved |
+| Outlook | n/a | n/a | Built (preview) for single events; repeating events planned | `Calendars.ReadWrite`, asked for only when the source's switch is on; only events the user organises can be moved if they have attendees; see [outlook-write.md](outlook-write.md) |
+| Microsoft To Do | Not planned | Not planned | n/a | Being discontinued; stays read-only |
 | Jira | Not offered (a workflow transition) | Built (preview); day only | n/a | API token, no new scope; own switch; see [jira-write.md](jira-write.md) |
 | GitLab | Not offered (closing is a workflow decision) | Built (preview) for issues, day only; merge requests have none | n/a | Token needs the `api` scope (not `read_api`); own switch; see [gitlab-write.md](gitlab-write.md) |
 | GitHub | Open question | None (GitHub has no due dates) | n/a | "Complete" would mean closing an issue, which is a workflow decision, so these start read-only and need their own proposal |
@@ -128,6 +130,7 @@ verified:
 - Google `events.patch` of start and end: a timed event across a clock change, an all-day event, `sendUpdates=all` for an
   organiser, the `If-Match` ETag round trip, and the 403 reason when the saved sign-in has no write scope.
 - The incremental sign-in: switching the Google switch on for an existing source opens the browser once and works after.
+- Outlook (fifth slice): see the list in [outlook-write.md](outlook-write.md#unverified): IANA zone names in the `PATCH`, the one-time new sign-in, the `Calendars.ReadWrite` registration.
 - GitLab (fourth slice): see the list in [gitlab-write.md](gitlab-write.md#unverified): clearing with an empty `due_date`, the 403 for a `read_api` token.
 - Jira (third slice): see the list in [jira-write.md](jira-write.md#unverified): `duedate` PUT and null, what the 400 and 403 look like.
 - Google Tasks (second slice): `tasks.patch` with `status` for complete and reopen (`completed: null` on reopen), `due` as midnight UTC, `due: null` to clear, and what the next sync returns; the 403 when the saved sign-in is read-only; tasks that Google Docs or Chat assigned.

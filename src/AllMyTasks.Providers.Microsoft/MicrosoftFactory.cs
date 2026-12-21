@@ -20,6 +20,7 @@ public sealed class MicrosoftFactory(
     public const string ClientIdField = "clientId";
     public const string CalendarField = "calendar";
     public const string TodoField = "todo";
+    public const string AllowChangesField = "allowChanges";
 
     private readonly HttpMessageHandler _handler = handler ?? GraphClient.CreateDefaultHandler();
     private readonly bool _ownsHandler = handler is null;
@@ -45,6 +46,11 @@ public sealed class MicrosoftFactory(
                 : "This build includes a Microsoft client. Leave blank to use it, or enter the Application (client) ID of your own app (docs/oauth-setup.md)."),
         new SourceConfigField(CalendarField, "Outlook calendar", FieldKind.Bool, Help: "Leave both switches off to read both calendar and tasks."),
         new SourceConfigField(TodoField, "Microsoft To Do", FieldKind.Bool),
+        new SourceConfigField(
+            AllowChangesField,
+            "Allow All My Tasks to move events in Outlook calendar (preview)",
+            FieldKind.Bool,
+            Help: "Preview of write support. Off by default: the app only reads. When on, you are asked once more to sign in so Microsoft can give the app permission to change calendar events; the app then only moves single events you pick, never creates, edits or deletes them. Microsoft To Do is never changed."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15. After you save, a browser window opens to sign in to your Microsoft account."),
     ],
     "A personal Microsoft account (Outlook.com, Hotmail or Live). After you save, a browser window opens to sign in. Work and school accounts are not supported yet.");
@@ -79,11 +85,15 @@ public sealed class MicrosoftFactory(
             calendar = todo = true;
         }
 
-        string[] scopes = ["User.Read", .. calendar ? new[] { "Calendars.Read" } : [], .. todo ? new[] { "Tasks.Read" } : []];
+        var allowChanges = calendar && IsOn(config.Get(AllowChangesField));
+        string[] scopes = ["User.Read", .. calendar ? new[] { allowChanges ? MicrosoftAuth.CalendarWriteScope : MicrosoftAuth.CalendarScope } : [], .. todo ? new[] { MicrosoftAuth.TodoScope } : []];
         var clientId = config.Get(ClientIdField) is { Length: > 0 } own ? own.Trim() : _defaultClientId;
         var auth = new MicrosoftAuth(_handler, sourceId, secrets, clientId, scopes, openBrowser, time);
         var graph = new GraphClient(_handler, auth.GetAccessTokenAsync);
-        return new MicrosoftSource(sourceId, displayName, graph, auth, calendar, todo, displayZone ?? TimeZoneInfo.Local, logger, time);
+        var zone = displayZone ?? TimeZoneInfo.Local;
+        return allowChanges
+            ? new WritableMicrosoftSource(sourceId, displayName, graph, auth, calendar, todo, zone, logger, time)
+            : new MicrosoftSource(sourceId, displayName, graph, auth, calendar, todo, zone, logger, time);
     }
 
     private static bool IsOn(string? value) => string.Equals(value, "true", StringComparison.OrdinalIgnoreCase);

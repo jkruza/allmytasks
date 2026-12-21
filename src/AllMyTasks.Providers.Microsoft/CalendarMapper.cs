@@ -5,11 +5,11 @@ using AllMyTasks.Core.Providers;
 namespace AllMyTasks.Providers.Microsoft;
 
 /// <summary>Maps Graph calendars and events to the app's model. Pure: no I/O.</summary>
-internal sealed class CalendarMapper(string sourceId)
+internal sealed class CalendarMapper(string sourceId, bool allowChanges = false)
 {
     public CollectionInfo? MapCalendar(CalendarDto calendar) =>
         calendar.Id is { Length: > 0 } id
-            ? new CollectionInfo(sourceId, id, calendar.Name ?? string.Empty, CollectionKind.Calendar, ColorFor(calendar.HexColor), IsVisible: true, IsReadOnly: true)
+            ? new CollectionInfo(sourceId, id, calendar.Name ?? string.Empty, CollectionKind.Calendar, ColorFor(calendar.HexColor), IsVisible: true, IsReadOnly: !(allowChanges && calendar.CanEdit))
             : null;
 
     internal static string? ColorFor(string? hex) =>

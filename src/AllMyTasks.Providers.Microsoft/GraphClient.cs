@@ -67,7 +67,17 @@ internal sealed class GraphClient(
         GetAsync(url, typeInfo, prefer, cancellationToken);
 
     /// <summary>Reads one Graph object (not a collection page), with the same retry and size rules as a page.</summary>
-    public async Task<T> GetAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, string? prefer, CancellationToken cancellationToken)
+    public Task<T> GetAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, string? prefer, CancellationToken cancellationToken) =>
+        RequestAsync(HttpMethod.Get, url, typeInfo, prefer, null, cancellationToken);
+
+    /// <summary>
+    /// Changes one Graph object with <c>PATCH</c> and a JSON body. A refusal (403) fails that one change with its own message and is
+    /// not treated as a rejected sign-in, so the source keeps reading.
+    /// </summary>
+    public Task<T> PatchAsync<T, TBody>(Uri url, TBody body, JsonTypeInfo<TBody> bodyInfo, JsonTypeInfo<T> typeInfo, string? prefer, CancellationToken cancellationToken) =>
+        RequestAsync(HttpMethod.Patch, url, typeInfo, prefer, JsonSerializer.SerializeToUtf8Bytes(body, bodyInfo), cancellationToken);
+
+    private async Task<T> RequestAsync<T>(HttpMethod method, Uri url, JsonTypeInfo<T> typeInfo, string? prefer, byte[]? body, CancellationToken cancellationToken)
     {
         Pin(url.AbsoluteUri);
         for (var attempt = 1; ; attempt++)
@@ -77,7 +87,7 @@ internal sealed class GraphClient(
             timeoutSource.CancelAfter(_timeout);
             try
             {
-                return await SendAsync(url, typeInfo, prefer, token, timeoutSource.Token).ConfigureAwait(false);
+                return await SendAsync(method, url, typeInfo, prefer, token, body, timeoutSource.Token).ConfigureAwait(false);
             }
             catch (SourceUnavailableException ex) when (attempt < MaxAttempts && ex.RetryAfter is { } wait && wait <= MaxInlineWait)
             {
@@ -101,9 +111,15 @@ internal sealed class GraphClient(
         }
     }
 
-    private async Task<T> SendAsync<T>(Uri url, JsonTypeInfo<T> typeInfo, string? prefer, string token, CancellationToken cancellationToken)
+    private async Task<T> SendAsync<T>(HttpMethod method, Uri url, JsonTypeInfo<T> typeInfo, string? prefer, string token, byte[]? body, CancellationToken cancellationToken)
     {
-        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        using var request = new HttpRequestMessage(method, url);
+        if (body is not null)
+        {
+            request.Content = new ByteArrayContent(body);
+            request.Content.Headers.ContentType = new("application/json") { CharSet = "utf-8" };
+        }
+
         request.Headers.Authorization = new("Bearer", token);
         request.Headers.Accept.ParseAdd("application/json");
         request.Headers.UserAgent.ParseAdd("AllMyTasks/0.1");
@@ -123,6 +139,7 @@ internal sealed class GraphClient(
         var diagnostics = code is null ? $"HTTP {status}" : $"HTTP {status}; {code}";
         throw status switch
         {
+            403 when method == HttpMethod.Patch => new SourceException("Microsoft did not allow this change. The sign-in may lack the permission to change events, or the calendar may be read-only for this account.") { Diagnostics = diagnostics },
             401 or 403 => new SourceAuthException("Microsoft refused access to this account's data. Edit the source to sign in again.") { Diagnostics = diagnostics },
             404 when code is "MailboxNotEnabledForRESTAPI" or "MailboxNotSupportedForRESTAPI" or "MailboxNotFound" =>
                 new SourceException("This Microsoft account has no calendar or To Do mailbox that Graph can read.") { Diagnostics = diagnostics },

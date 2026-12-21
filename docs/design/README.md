@@ -55,6 +55,7 @@ fix whichever is wrong in the same pull request.
 | [github-provider.md](github-provider.md) | GitHub issues and pull requests assigned to me or awaiting review (implemented, read-only) |
 | [gitlab-provider.md](gitlab-provider.md) | GitLab issues and merge requests, gitlab.com and self-managed (implemented; not yet tried on a live instance) |
 | [gitlab-write.md](gitlab-write.md) | Changing the due date of a GitLab issue (opt-in preview, fourth write slice) |
+| [outlook-write.md](outlook-write.md) | Moving Outlook calendar events (opt-in preview, fifth write slice) |
 | [hidden-links.md](hidden-links.md) | Details pane shows links as an Open link button with the address as tooltip, not as text |
 | [inbox-view.md](inbox-view.md) | Inbox view of tasks without a date (implemented) |
 | [write-support.md](write-support.md) | Planned: complete tasks, change dates, reschedule events; how the Todoist preview fits |

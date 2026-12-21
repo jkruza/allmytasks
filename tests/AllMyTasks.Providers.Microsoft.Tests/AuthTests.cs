@@ -200,12 +200,12 @@ public class AuthTests
     }
 
     [Fact]
-    public void The_schema_offers_a_client_id_both_features_and_the_refresh_interval()
+    public void The_schema_offers_a_client_id_both_features_the_change_switch_and_the_refresh_interval()
     {
         var factory = new MicrosoftFactory(new FakeHandler());
 
         Assert.Equal("microsoft", factory.Kind);
-        Assert.Equal([MicrosoftFactory.ClientIdField, MicrosoftFactory.CalendarField, MicrosoftFactory.TodoField, "refreshMinutes"], factory.ConfigSchema.Fields.Select(f => f.Key));
+        Assert.Equal([MicrosoftFactory.ClientIdField, MicrosoftFactory.CalendarField, MicrosoftFactory.TodoField, MicrosoftFactory.AllowChangesField, "refreshMinutes"], factory.ConfigSchema.Fields.Select(f => f.Key));
     }
 
     [Fact]
