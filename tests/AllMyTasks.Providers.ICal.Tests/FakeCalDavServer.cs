@@ -68,6 +68,16 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
 
     public string? LastAuthorization { get; private set; }
 
+    /// <summary>When set, a UID <c>calendar-query</c> is answered like a server that ignores the filter (everything) or rejects it (501).</summary>
+    public UidFilterBehaviour UidFilter { get; set; }
+
+    public enum UidFilterBehaviour
+    {
+        Honour,
+        Ignore,
+        Reject,
+    }
+
     /// <summary>Answers every PUT with this status instead of writing (for example 403).</summary>
     public HttpStatusCode? PutStatus { get; set; }
 
@@ -140,7 +150,7 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
         {
             "sync-collection" => SyncCollection(calendar, XDocument.Parse(body)),
             "calendar-multiget" => Multiget(calendar, XDocument.Parse(body)),
-            "calendar-query" => Query(calendar, XDocument.Parse(body)),
+            "calendar-query" => Query(calendar, XDocument.Parse(body), UidFilter),
             _ => new HttpResponseMessage(HttpStatusCode.NotImplemented),
         };
     }
@@ -324,9 +334,19 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
         return Multistatus(responses);
     }
 
-    private static HttpResponseMessage Query(Calendar calendar, XDocument request)
+    private static HttpResponseMessage Query(Calendar calendar, XDocument request, UidFilterBehaviour behaviour)
     {
         var uid = request.Descendants(C + "text-match").FirstOrDefault()?.Value;
+        if (uid is not null && behaviour == UidFilterBehaviour.Reject)
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotImplemented);
+        }
+
+        if (behaviour == UidFilterBehaviour.Ignore)
+        {
+            uid = null;
+        }
+
         return Multistatus(calendar.Resources.Where(kv => uid is null || kv.Value.Ics.Contains("UID:" + uid, StringComparison.Ordinal)).Select(kv =>
             Response(kv.Key, new XElement(D + "prop", new XElement(D + "getetag", kv.Value.ETag), new XElement(C + "calendar-data", kv.Value.Ics)))));
     }

@@ -14,8 +14,9 @@ server sent them.
 
 Not offered:
 
-- **Repeating events** (a series, an occurrence or an exception): the scope question is its own slice. They fail with "repeats on
-  the server".
+- **The whole series.** Moving one occurrence is supported ([repeating-events-write.md](repeating-events-write.md)): an exception
+  (`RECURRENCE-ID`) is added or changed. The series' own event, all events, "this and all following" (`RANGE=THISANDFUTURE`) are not
+  moved; a single-event move of a series fails with "repeats on the server".
 - **Events with attendees.** A CalDAV client does not know which of the addresses on the event is the user, and a scheduling
   server may tell the attendees about the change, so the app does not move these at all (unlike Google and Outlook, where the
   organiser can).
@@ -31,7 +32,7 @@ Not offered:
   writable when the server lists `write`, `write-content` or `all`. A server that does not report privileges leaves its
   calendars read-only, which is the safe reading.
 - **Rules before a write** (the app checks them first, the provider checks again on the file it reads): a single event (no `RRULE`,
-  `RDATE`, `EXDATE`, `RECURRENCE-ID`, and no second event with the same `UID`), not `STATUS:CANCELLED`, no `ATTENDEE`, and the same
+  `RDATE`, `EXDATE`, `RECURRENCE-ID`, and no second event with the same `UID`), or one occurrence of a series, not `STATUS:CANCELLED`, no `ATTENDEE`, and the same
   kind as shown (a date event stays a date event).
 - **Same write path as the other providers:** local first through the pending-changes queue; shown at once, kept across restarts,
   delivered on the next sync, shown as failed if the server refuses it; Retry, Discard and one level of Undo.
@@ -69,7 +70,7 @@ Not offered:
 
 ## Not in this slice
 
-Repeating events (next, after every provider slice is merged), events with attendees, tasks (`VTODO`), creating, editing and
+Moving a whole series, events with attendees, tasks (`VTODO`), creating, editing and
 deleting events, answering invitations, moving an event to another calendar.
 
 ## Unverified

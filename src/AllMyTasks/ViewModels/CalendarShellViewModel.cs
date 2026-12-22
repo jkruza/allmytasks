@@ -603,11 +603,12 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
     // Moving is offered for an event whose calendar allows changes and that EventReschedule accepts; otherwise the pane says why.
     private async Task<EventActions?> EventActionsAsync(AgendaEntry entry)
     {
-        if (_changes is null || entry is not EventEntry { Occurrence.Event: var ev })
+        if (_changes is null || entry is not EventEntry { Occurrence: var occurrence })
         {
             return null;
         }
 
+        var ev = occurrence.Event;
         var snapshot = await _changes.GetSnapshotAsync();
         if (!snapshot.CanChange(ev.Key))
         {
@@ -617,31 +618,37 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         var why = EventReschedule.WhyNot(ev);
         var start = TimeZoneInfo.ConvertTime(entry.Start, _zone);
         var others = ev.Attendees.Any(a => !a.IsSelf) || ev.AttendeeCount > ev.Attendees.Count;
+        var key = EventReschedule.KeyOf(occurrence, _zone);
+        var repeats = ev.Recurrence is not null || ev.Key.IsOverride;
+        var note = why ?? (repeats ? "Only this one is moved; the other events in the series stay as they are." : others ? "Moving this event sends an update to its attendees." : null);
         return new EventActions(
             why is null,
-            why ?? (others ? "Moving this event sends an update to its attendees." : null),
+            note,
             DateOnly.FromDateTime(start.DateTime),
-            ev.Time is TimedEvent ? TimeOnly.FromDateTime(start.DateTime) : null,
-            (day, time) => RescheduleEventAsync(ev, day, time));
+            occurrence.Time is TimedEvent ? TimeOnly.FromDateTime(start.DateTime) : null,
+            (day, time) => RescheduleEventAsync(ev, day, time, key, occurrence.Time));
     }
 
     /// <summary>Moves an event: queued, shown at once, sent on the next sync. Undo moves it back for a few seconds.</summary>
-    public async Task RescheduleEventAsync(CalendarEvent ev, DateOnly day, TimeOnly? time)
+    public async Task RescheduleEventAsync(CalendarEvent ev, DateOnly day, TimeOnly? time, ItemKey? key = null, EventTime? shownTime = null)
     {
         if (_changes is null)
         {
             return;
         }
 
-        var moved = EventReschedule.Move(ev.Time, day, time, _zone);
-        if (moved == ev.Time)
+        // For one occurrence of a series the key names the series and the occurrence, and the time is that occurrence's.
+        key ??= ev.Key;
+        var before = shownTime ?? ev.Time;
+        var moved = EventReschedule.Move(before, day, time, _zone);
+        if (moved == before)
         {
             return;
         }
 
         try
         {
-            await _changes.RescheduleAsync(ev.Key, moved, ChangePayload.VersionOf(ev));
+            await _changes.RescheduleAsync(key, moved, ChangePayload.VersionOf(ev));
         }
         catch (InvalidOperationException)
         {
@@ -653,7 +660,7 @@ public sealed partial class CalendarShellViewModel : ViewModelBase, IDisposable
         var title = string.IsNullOrWhiteSpace(ev.Title) ? "(no title)" : ev.Title;
 
         // Undo is a move back that is allowed to overwrite: the source was last changed by this app.
-        ShowNotice($"Moved \"{title}\".", () => _changes.RescheduleAsync(ev.Key, ev.Time, null));
+        ShowNotice($"Moved \"{title}\".", () => _changes.RescheduleAsync(key, before, null));
     }
 
     /// <summary>Sets or clears a task's due date (a timed due keeps its time of day). Undo restores the old value for a few seconds.</summary>

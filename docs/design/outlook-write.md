@@ -14,8 +14,8 @@ else about the event changes (title, notes, attendees, location and so on are ne
 Not offered:
 
 - **Microsoft To Do.** It is being discontinued, so tasks stay read-only whatever the switch says.
-- **Repeating events** (a series, an occurrence or an exception): the scope question (this one, all, from here on) is its own
-  slice. They fail with "repeats in Outlook".
+- **The whole series.** Moving one occurrence or exception is supported ([repeating-events-write.md](repeating-events-write.md));
+  the series master, all events and "this and all following" are not and fail with "the whole repeating series".
 - Creating, editing or deleting events, and answering invitations.
 
 ## How it works
@@ -28,7 +28,7 @@ Not offered:
   existed counts as read-only. Turning the switch off again keeps the broader sign-in, which still covers reading.
 - **Writable calendars.** With the switch on, a calendar is writable when Graph says `canEdit` is true (not for subscribed
   or holiday calendars). Others stay read-only.
-- **Rules before a write** (the app checks them first; the provider checks again): not repeating, not cancelled, and an event
+- **Rules before a write** (the app checks them first; the provider checks again): not the series master, not cancelled, and an event
   with other attendees only when the user is the organiser (everyone is told).
 - **Same write path as the other providers:** local first through the pending-changes queue; shown at once, kept across
   restarts, delivered on the next sync, shown as failed if Outlook refuses it; Retry, Discard and one level of Undo.
@@ -63,7 +63,7 @@ folders):
 
 ## Not in this slice
 
-Microsoft To Do (discontinued), repeating events, work and school accounts, creating, editing or deleting events, answering
+Microsoft To Do (discontinued), moving a whole series, work and school accounts, creating, editing or deleting events, answering
 invitations, CalDAV (the next slice), shared calendars.
 
 ## Unverified

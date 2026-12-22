@@ -8,7 +8,7 @@ using static AllMyTasks.Providers.ICal.CalDav.DavXml;
 namespace AllMyTasks.Providers.ICal.CalDav;
 
 /// <summary>
-/// A CalDAV account the user allowed the app to change (<c>allowChanges</c>): single events on calendars the server says the user may
+/// A CalDAV account the user allowed the app to change (<c>allowChanges</c>): single events, and one occurrence of a repeating event, on calendars the server says the user may
 /// write to can be moved. The event's own resource is read, only its start and end are rewritten, and it is sent back with
 /// <c>If-Match</c> so a change made on the server in between is never overwritten.
 /// </summary>
@@ -17,6 +17,7 @@ internal sealed class WritableCalDavSource(
     string displayName,
     Uri baseUrl,
     CalDavClient client,
+    TimeZoneInfo displayZone,
     ILogger? logger = null,
     TimeProvider? timeProvider = null)
     : CalDavSource(id, displayName, baseUrl, client, logger, timeProvider, allowChanges: true), IWritableCalendarSource
@@ -27,9 +28,9 @@ internal sealed class WritableCalDavSource(
     {
         ArgumentNullException.ThrowIfNull(key);
         ArgumentNullException.ThrowIfNull(newTime);
-        if (key.SourceId != Id || key.IsOverride)
+        if (key.SourceId != Id)
         {
-            throw new SourceException("The event belongs to another source or is part of a repeating event.");
+            throw new SourceException("The event belongs to another source.");
         }
 
         var calendar = await FindCalendarAsync(key.CollectionId, cancellationToken).ConfigureAwait(false);
@@ -52,7 +53,7 @@ internal sealed class WritableCalDavSource(
             return new WriteResult(WriteOutcome.NotFound);
         }
 
-        var edit = IcsEditor.Move(found.Data, key.ItemId, newTime, _time.GetUtcNow());
+        var edit = IcsEditor.Move(found.Data, key.ItemId, newTime, _time.GetUtcNow(), key.RecurrenceId, displayZone);
         if (edit is null)
         {
             return new WriteResult(WriteOutcome.NotFound);

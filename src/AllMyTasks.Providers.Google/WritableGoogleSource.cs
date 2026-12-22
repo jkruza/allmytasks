@@ -32,7 +32,7 @@ internal sealed class WritableGoogleSource(
 
     internal const string PatchedTaskFields = "id,status,due,updated";
 
-    internal const string MoveFields = "id,etag,status,updated,start,end,recurrence,recurringEventId,attendees(self)";
+    internal const string MoveFields = "id,etag,status,updated,start,end,recurrence,recurringEventId,originalStartTime,attendees(self)";
 
     public async Task<WriteResult> RescheduleAsync(ItemKey key, EventTime newTime, string? baseVersion, Guid changeId, CancellationToken cancellationToken = default)
     {
@@ -43,33 +43,32 @@ internal sealed class WritableGoogleSource(
             throw new SourceException("Changes to Google Calendar are not allowed for this source.");
         }
 
-        if (key.SourceId != Id || key.IsOverride)
+        if (key.SourceId != Id)
         {
-            throw new SourceException("The event belongs to another source or is part of a repeating event.");
+            throw new SourceException("The event belongs to another source.");
         }
 
-        var url = GoogleClient.Api(
-            GoogleClient.CalendarRoot,
-            $"calendars/{Uri.EscapeDataString(key.CollectionId)}/events/{Uri.EscapeDataString(key.ItemId)}",
-            ("fields", MoveFields));
-
-        // Read first: the version check, the repeat and attendee rules, and the ETag the write is conditioned on.
-        EventDto current;
+        // Read first: the version check, the repeat and attendee rules, and the ETag the write is conditioned on. One occurrence of
+        // a series is its own event in Google (an "instance"), found by its original start; changing it makes it an exception.
+        EventDto? current;
         try
         {
-            current = await RetryAsync(ct => _client.GetAsync(url, GoogleJson.Default.EventDto, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
+            current = key.IsOverride
+                ? await FindInstanceAsync(key, cancellationToken).ConfigureAwait(false)
+                : await RetryAsync(ct => _client.GetAsync(EventUrl(key.CollectionId, key.ItemId), GoogleJson.Default.EventDto, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
         }
         catch (GoogleNotFoundException)
         {
             return new WriteResult(WriteOutcome.NotFound);
         }
 
-        if (string.Equals(current.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
+        if (current is null || string.Equals(current.Status, "cancelled", StringComparison.OrdinalIgnoreCase))
         {
             return new WriteResult(WriteOutcome.NotFound);
         }
 
-        if (current.Recurrence is { Count: > 0 } || !string.IsNullOrEmpty(current.RecurringEventId))
+        // Only a single event or one occurrence is moved; the series itself (its first event, which carries the rule) is not.
+        if (current.Recurrence is { Count: > 0 } || (!key.IsOverride && !string.IsNullOrEmpty(current.RecurringEventId)))
         {
             throw new SourceException("This event repeats in Google, so it was not moved from the app.");
         }
@@ -86,7 +85,7 @@ internal sealed class WritableGoogleSource(
         var others = current.Attendees?.Any(a => !a.Self) == true;
         var patchUrl = GoogleClient.Api(
             GoogleClient.CalendarRoot,
-            $"calendars/{Uri.EscapeDataString(key.CollectionId)}/events/{Uri.EscapeDataString(key.ItemId)}",
+            $"calendars/{Uri.EscapeDataString(key.CollectionId)}/events/{Uri.EscapeDataString(current.Id ?? key.ItemId)}",
             ("fields", MoveFields),
             ("sendUpdates", others ? "all" : "none"));
         try
@@ -101,6 +100,45 @@ internal sealed class WritableGoogleSource(
         }
 
         return new WriteResult(WriteOutcome.Applied);
+    }
+
+    private static Uri EventUrl(string calendarId, string eventId) =>
+        GoogleClient.Api(
+            GoogleClient.CalendarRoot,
+            $"calendars/{Uri.EscapeDataString(calendarId)}/events/{Uri.EscapeDataString(eventId)}",
+            ("fields", MoveFields));
+
+    /// <summary>
+    /// The one occurrence of a series that started at <see cref="ItemKey.RecurrenceId"/> before any change (the <c>originalStart</c> of
+    /// Google's instances list), or null when the series has no such occurrence. An all-day occurrence is looked for as a day
+    /// when the date-time form finds nothing.
+    /// </summary>
+    private async Task<EventDto?> FindInstanceAsync(ItemKey key, CancellationToken cancellationToken)
+    {
+        var original = key.RecurrenceId!.Value.ToUniversalTime();
+        var forms = new List<string> { original.ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture) };
+        if (original.TimeOfDay == TimeSpan.Zero)
+        {
+            forms.Add(original.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture));
+        }
+
+        foreach (var form in forms)
+        {
+            var url = GoogleClient.Api(
+                GoogleClient.CalendarRoot,
+                $"calendars/{Uri.EscapeDataString(key.CollectionId)}/events/{Uri.EscapeDataString(key.ItemId)}/instances",
+                ("originalStart", form),
+                ("showDeleted", "false"),
+                ("maxResults", "5"),
+                ("fields", "items(" + MoveFields + ")"));
+            var page = await RetryAsync(ct => _client.GetAsync(url, GoogleJson.Default.ListPageEventDto, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (page.Items?.FirstOrDefault() is { } found)
+            {
+                return found;
+            }
+        }
+
+        return null;
     }
 
     public Task<WriteResult> CompleteAsync(ItemKey key, Guid changeId, CancellationToken cancellationToken = default) =>

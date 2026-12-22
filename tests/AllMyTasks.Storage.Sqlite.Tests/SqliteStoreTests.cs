@@ -504,6 +504,27 @@ public class SqliteStoreTests
     }
 
     [Fact]
+    public async Task A_change_to_one_occurrence_keeps_its_original_start_and_a_whole_item_change_has_none()
+    {
+        var (temp, db) = await TempDatabase.CreateAsync();
+        using var _ = temp;
+        await new SqliteSourceRepository(db).SaveSourceAsync(new SourceInfo("s", "k", "S"), SourceConfig.Empty, Ct);
+        var store = new SqlitePendingChangeStore(db);
+        var occurrence = new PendingChange(Guid.NewGuid(), Key("a") with { RecurrenceId = T0.AddDays(7) }, PendingKind.Reschedule, T0, Payload: "day:2026-12-14/2026-12-15");
+        var whole = new PendingChange(Guid.NewGuid(), Key("a"), PendingKind.Reschedule, T0.AddSeconds(1), Payload: "day:2026-12-14/2026-12-15");
+        await store.SaveAsync(occurrence, Ct);
+        await store.SaveAsync(whole, Ct);
+
+        var again = new SqlitePendingChangeStore(await SqliteDatabase.OpenAsync(db.Path, Ct));
+        Assert.Equal([occurrence, whole], await again.GetAllAsync(Ct));
+
+        await store.RemoveAsync(occurrence.Id, Ct);
+        await store.SaveAsync(occurrence, Ct);
+        await store.SaveAsync(occurrence with { Key = Key("a") }, Ct);
+        Assert.Null(Assert.Single(await store.GetAllAsync(Ct), c => c.Id == occurrence.Id).Key.RecurrenceId);
+    }
+
+    [Fact]
     public async Task Removing_a_source_removes_the_payload_of_its_changes_and_the_migration_can_run_twice()
     {
         var (temp, db) = await TempDatabase.CreateAsync();

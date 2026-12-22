@@ -95,6 +95,11 @@ internal sealed class CalDavClient(HttpMessageHandler handler, string username, 
                 throw new SourceAuthException("The server rejected the user name or password.");
             }
 
+            if (status == 429)
+            {
+                throw new SourceUnavailableException("The server asked to slow down (HTTP 429); it is tried again later.");
+            }
+
             if (status >= 500 && status is not (501 or 507))
             {
                 throw new SourceUnavailableException($"The server answered with an error (HTTP {status}).");

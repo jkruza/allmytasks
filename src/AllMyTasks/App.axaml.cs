@@ -80,7 +80,7 @@ public sealed partial class App : Application
         var secrets = new SecretStoreFactory(dataDirectory, new DialogSecretPrompt(desktop));
         var log = new FileLog(dataDirectory, clock);
         var feedFactory = new IcalFeedFactory(logger: log);
-        var davFactory = new CalDavFactory(logger: log);
+        var davFactory = new CalDavFactory(logger: log, displayZone: zone);
         var todoistFactory = new TodoistFactory(logger: log, displayZone: zone);
         var microsoftFactory = new MicrosoftFactory(logger: log, displayZone: zone);
         var googleFactory = new GoogleFactory(logger: log);
