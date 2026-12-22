@@ -287,6 +287,32 @@ public class CalDavWriteTests
         Assert.Equal(Utc(25, 8).Start, ((TimedEvent)moved.Time).Start);
     }
 
+    [Theory]
+    [InlineData("Honour", 1)]
+    [InlineData("Ignore", 1)]
+    [InlineData("Reject", 2)]
+    public async Task The_event_is_found_whether_the_server_honours_ignores_or_rejects_the_uid_filter(string behaviour, int queries)
+    {
+        var (server, source, calendar) = await CreateAsync();
+        calendar.Put("other.ics", Ics("BEGIN:VEVENT\nUID:other\nDTSTART:20261101T090000Z\nDTEND:20261101T100000Z\nEND:VEVENT"));
+        server.UidFilter = Enum.Parse<FakeCalDavServer.UidFilterBehaviour>(behaviour);
+
+        var result = await ((IWritableCalendarSource)source).RescheduleAsync(Key("other"), Utc(25, 8), null, Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        Assert.Equal("/dav/cal/work/other.ics", Assert.Single(server.Puts).Path);
+        Assert.Equal(queries, server.Count("calendar-query"));
+    }
+
+    [Fact]
+    public async Task A_rate_limit_answer_keeps_the_source_working_and_the_change_queued()
+    {
+        var (server, source, _) = await CreateAsync();
+        server.PutStatus = (HttpStatusCode)429;
+
+        await Assert.ThrowsAsync<SourceUnavailableException>(() => ((IWritableCalendarSource)source).RescheduleAsync(Key(), Utc(20, 14), null, Guid.NewGuid(), Ct));
+    }
+
     [Fact]
     public async Task An_event_that_changed_after_the_user_saw_it_is_a_conflict_and_is_not_written()
     {
