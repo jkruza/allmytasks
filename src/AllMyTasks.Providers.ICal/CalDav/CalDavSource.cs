@@ -8,21 +8,23 @@ using static AllMyTasks.Providers.ICal.CalDav.DavXml;
 namespace AllMyTasks.Providers.ICal.CalDav;
 
 /// <summary>A calendar found on the server.</summary>
-internal sealed record DavCalendar(string Href, string Name, string? Color, bool SupportsSyncCollection, bool HasSyncToken);
+internal sealed record DavCalendar(string Href, string Name, string? Color, bool SupportsSyncCollection, bool HasSyncToken, bool CanWrite = false);
 
 /// <summary>
-/// A CalDAV account (kind <c>caldav</c>): discovers calendars from a server address and syncs their events, read-only.
+/// A CalDAV account (kind <c>caldav</c>): discovers calendars from a server address and syncs their events, read-only unless the
+/// source allows changes (then <see cref="WritableCalDavSource"/>: single events can be moved).
 /// Strategy per collection, best first: <c>sync-collection</c> (RFC 6578), then ctag + etag diff, then a full
 /// <c>calendar-query</c>. Calendar ids are the collection paths.
 /// </summary>
-public sealed class CalDavSource : SourceBase, ICalendarSource, IDisposable
+public class CalDavSource : SourceBase, ICalendarSource, IDisposable
 {
     public const string KindName = "caldav";
     internal const int MultigetBatch = 50;
 
-    private readonly CalDavClient _client;
-    private readonly Uri _baseUrl;
-    private readonly Dictionary<string, DavCalendar> _calendars = [];
+    private protected readonly CalDavClient _client;
+    private protected readonly Uri _baseUrl;
+    private protected readonly Dictionary<string, DavCalendar> _calendars = [];
+    private readonly bool _allowChanges;
 
     internal CalDavSource(
         string id,
@@ -30,14 +32,32 @@ public sealed class CalDavSource : SourceBase, ICalendarSource, IDisposable
         Uri baseUrl,
         CalDavClient client,
         ILogger? logger = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        bool allowChanges = false)
         : base(id, KindName, displayName, logger, timeProvider)
     {
         _baseUrl = baseUrl;
         _client = client;
+        _allowChanges = allowChanges;
     }
 
-    public void Dispose() => _client.Dispose();
+    public void Dispose()
+    {
+        _client.Dispose();
+        GC.SuppressFinalize(this);
+    }
+
+    /// <summary>Discovers the calendars again when this run has not yet (for example the saved list was used).</summary>
+    private protected async Task<DavCalendar?> FindCalendarAsync(string href, CancellationToken cancellationToken)
+    {
+        if (!_calendars.TryGetValue(href, out var calendar))
+        {
+            await GetCollectionsAsync(cancellationToken).ConfigureAwait(false);
+            _calendars.TryGetValue(href, out calendar);
+        }
+
+        return calendar;
+    }
 
     public override async Task<IReadOnlyList<CollectionInfo>> GetCollectionsAsync(CancellationToken cancellationToken = default)
     {
@@ -48,7 +68,7 @@ public sealed class CalDavSource : SourceBase, ICalendarSource, IDisposable
             _calendars[calendar.Href] = calendar;
         }
 
-        return [.. found.Select(c => new CollectionInfo(Id, c.Href, c.Name, CollectionKind.Calendar, c.Color, IsVisible: true, IsReadOnly: true))];
+        return [.. found.Select(c => new CollectionInfo(Id, c.Href, c.Name, CollectionKind.Calendar, c.Color, IsVisible: true, IsReadOnly: !(_allowChanges && c.CanWrite)))];
     }
 
     public async Task<SyncResult<CalendarEvent>> SyncEventsAsync(CollectionInfo collection, SyncState? previous, CancellationToken cancellationToken = default)
@@ -416,7 +436,8 @@ public sealed class CalDavSource : SourceBase, ICalendarSource, IDisposable
             Apple + "calendar-color",
             Cs + "getctag",
             DavXml.D + "sync-token",
-            DavXml.D + "supported-report-set");
+            DavXml.D + "supported-report-set",
+            DavXml.D + "current-user-privilege-set");
         var reply = await _client.PropfindAsync(url, 0, props, cancellationToken).ConfigureAwait(false);
         if (reply.Status is 404 or 405 or 403)
         {
@@ -496,8 +517,16 @@ public sealed class CalDavSource : SourceBase, ICalendarSource, IDisposable
         var supportsSync = reports?.Descendants(DavXml.D + "sync-collection").Any() == true;
         var hasToken = response.Text(DavXml.D + "sync-token") is { Length: > 0 };
         var name = response.Text(DavXml.D + "displayname") is { Length: > 0 } n ? n : LastSegment(href);
-        return new DavCalendar(href, name, NormalizeColor(response.Text(Apple + "calendar-color")), supportsSync || hasToken, hasToken);
+        return new DavCalendar(href, name, NormalizeColor(response.Text(Apple + "calendar-color")), supportsSync || hasToken, hasToken, CanWrite(response));
     }
+
+    /// <summary>
+    /// True when the server lists a privilege that allows replacing events (<c>write</c>, <c>write-content</c> or <c>all</c>). A server that does not
+    /// report privileges leaves the calendar read-only.
+    /// </summary>
+    private static bool CanWrite(DavResponse response) =>
+        response.Prop(DavXml.D + "current-user-privilege-set")?.Descendants()
+            .Any(e => e.Name == DavXml.D + "write" || e.Name == DavXml.D + "write-content" || e.Name == DavXml.D + "all") == true;
 
     private static string LastSegment(string href)
     {

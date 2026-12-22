@@ -1,4 +1,4 @@
-# iCalendar / CalDAV provider (read-only)
+# iCalendar / CalDAV provider (read-only unless moving events is allowed)
 
 The first calendar provider. Project: `AllMyTasks.Providers.ICal`. It covers two kinds of
 source that share one parser:
@@ -9,7 +9,8 @@ source that share one parser:
 | `caldav` | Server URL (or account root) + username + password/app password | WebDAV/CalDAV over HTTP |
 
 CalDAV is WebDAV with calendar extensions, so "iCal/WebDAV" is delivered as the pair
-above. Read-only for now: no `PUT`, `DELETE` or `POST`, and `Collection.IsReadOnly = true`.
+above. Read-only by default: no `DELETE` or `POST`, and `Collection.IsReadOnly = true`. The one exception is the opt-in preview
+that moves single CalDAV events with a `PUT` ([caldav-write.md](caldav-write.md)); `ical` feeds are never written.
 
 ## Scope
 
@@ -186,7 +187,7 @@ the licence and current version at that time.
 
 ## Implementation notes (M6)
 
-- Kind `caldav` (`CalDavFactory`, `CalDavSource`, `CalDavClient`), read-only, events only. Fields: server address,
+- Kind `caldav` (`CalDavFactory`, `CalDavSource`, `CalDavClient`), read-only unless the source allows changes ([caldav-write.md](caldav-write.md)), events only. Fields: server address,
   user name, password (secret), "allow insecure connection (http)", refresh interval.
 - Discovery: PROPFIND on the address for `resourcetype`, `current-user-principal`, `calendar-home-set`; the address may
   already be a calendar; otherwise principal, then home (Depth 1). A bare domain that fails is retried at
