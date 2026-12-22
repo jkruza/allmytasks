@@ -32,7 +32,7 @@ internal sealed class WritableCalDavSource(
             throw new SourceException("The event belongs to another source or is part of a repeating event.");
         }
 
-        var calendar = await RetryAsync(ct => FindCalendarAsync(key.CollectionId, ct), cancellationToken: cancellationToken).ConfigureAwait(false);
+        var calendar = await FindCalendarAsync(key.CollectionId, cancellationToken).ConfigureAwait(false);
         if (calendar is null)
         {
             return new WriteResult(WriteOutcome.NotFound);

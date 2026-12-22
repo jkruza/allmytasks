@@ -213,7 +213,7 @@ internal static class IcsEditor
 
         public string Unfolded { get; } = string.Concat(physical.Select((l, i) => i == 0 ? l : l[1..]));
 
-        public string Name { get; } = NameOf(physical[0]);
+        public string Name { get; } = NameOf(string.Concat(physical.Select((l, i) => i == 0 ? l : l[1..])));
 
         public Dictionary<string, string> Params { get; } = ParamsOf(string.Concat(physical.Select((l, i) => i == 0 ? l : l[1..])));
 
