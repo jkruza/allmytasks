@@ -22,12 +22,19 @@ internal sealed class CalDavClient(HttpMessageHandler handler, string username, 
     public void Dispose() => _http.Dispose();
 
     public Task<DavReply> PropfindAsync(Uri url, int depth, string body, CancellationToken cancellationToken) =>
-        SendAsync(new HttpMethod("PROPFIND"), url, depth, body, cancellationToken);
+        SendAsync(new HttpMethod("PROPFIND"), url, depth, body, null, null, cancellationToken);
 
     public Task<DavReply> ReportAsync(Uri url, string body, CancellationToken cancellationToken) =>
-        SendAsync(new HttpMethod("REPORT"), url, null, body, cancellationToken);
+        SendAsync(new HttpMethod("REPORT"), url, null, body, null, null, cancellationToken);
 
-    private async Task<DavReply> SendAsync(HttpMethod method, Uri url, int? depth, string body, CancellationToken cancellationToken)
+    /// <summary>
+    /// Replaces an existing calendar resource. <paramref name="ifMatch"/> (the entity tag read just before) makes the server
+    /// refuse the write with 412 when the resource changed in between.
+    /// </summary>
+    public Task<DavReply> PutAsync(Uri url, string icalendar, string? ifMatch, CancellationToken cancellationToken) =>
+        SendAsync(HttpMethod.Put, url, null, icalendar, "text/calendar", ifMatch, cancellationToken);
+
+    private async Task<DavReply> SendAsync(HttpMethod method, Uri url, int? depth, string body, string? contentType, string? ifMatch, CancellationToken cancellationToken)
     {
         if (url.Scheme == "http" && !allowInsecure)
         {
@@ -38,7 +45,7 @@ internal sealed class CalDavClient(HttpMessageHandler handler, string username, 
         timeoutSource.CancelAfter(_timeout);
         try
         {
-            return await SendCoreAsync(method, url, depth, body, timeoutSource.Token).ConfigureAwait(false);
+            return await SendCoreAsync(method, url, depth, body, contentType, ifMatch, timeoutSource.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -50,7 +57,7 @@ internal sealed class CalDavClient(HttpMessageHandler handler, string username, 
         }
     }
 
-    private async Task<DavReply> SendCoreAsync(HttpMethod method, Uri url, int? depth, string body, CancellationToken cancellationToken)
+    private async Task<DavReply> SendCoreAsync(HttpMethod method, Uri url, int? depth, string body, string? contentType, string? ifMatch, CancellationToken cancellationToken)
     {
         var origin = url;
         var current = url;
@@ -59,8 +66,13 @@ internal sealed class CalDavClient(HttpMessageHandler handler, string username, 
         {
             using var request = new HttpRequestMessage(method, current)
             {
-                Content = new StringContent(body, Encoding.UTF8, "application/xml"),
+                Content = new StringContent(body, Encoding.UTF8, contentType ?? "application/xml"),
             };
+            if (ifMatch is not null)
+            {
+                request.Headers.TryAddWithoutValidation("If-Match", ifMatch);
+            }
+
             request.Headers.Authorization = new AuthenticationHeaderValue(
                 "Basic",
                 Convert.ToBase64String(Encoding.UTF8.GetBytes($"{username}:{password}")));

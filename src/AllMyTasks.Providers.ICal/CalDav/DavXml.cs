@@ -70,6 +70,30 @@ internal static class DavXml
         return doc.ToString(SaveOptions.DisableFormatting);
     }
 
+    /// <summary>A <c>calendar-query</c> for the resources holding the event with this UID (an exact text match on the UID property).</summary>
+    public static string CalendarQueryByUidBody(string uid)
+    {
+        var doc = new XDocument(
+            new XElement(
+                C + "calendar-query",
+                new XAttribute(XNamespace.Xmlns + "d", D.NamespaceName),
+                new XAttribute(XNamespace.Xmlns + "c", C.NamespaceName),
+                new XElement(D + "prop", new XElement(D + "getetag"), new XElement(C + "calendar-data")),
+                new XElement(
+                    C + "filter",
+                    new XElement(
+                        C + "comp-filter",
+                        new XAttribute("name", "VCALENDAR"),
+                        new XElement(
+                            C + "comp-filter",
+                            new XAttribute("name", "VEVENT"),
+                            new XElement(
+                                C + "prop-filter",
+                                new XAttribute("name", "UID"),
+                                new XElement(C + "text-match", new XAttribute("collation", "i;octet"), uid)))))));
+        return doc.ToString(SaveOptions.DisableFormatting);
+    }
+
     public static string CalendarQueryBody()
     {
         var doc = new XDocument(

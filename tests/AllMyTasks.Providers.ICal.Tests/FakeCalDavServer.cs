@@ -22,6 +22,9 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
 
         public string Components { get; set; } = "VEVENT";
 
+        /// <summary>The privileges the server reports for the user (<c>write</c>, <c>read</c> ...); null reports nothing.</summary>
+        public string[]? Privileges { get; set; }
+
         public int Version { get; set; } = 1;
 
         public int MinValidVersion { get; set; } = 1;
@@ -65,6 +68,12 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
 
     public string? LastAuthorization { get; private set; }
 
+    /// <summary>Answers every PUT with this status instead of writing (for example 403).</summary>
+    public HttpStatusCode? PutStatus { get; set; }
+
+    /// <summary>The PUTs received: path, If-Match header and body.</summary>
+    public List<(string Path, string? IfMatch, string Body)> Puts { get; } = [];
+
     public Calendar Add(string file, string name)
     {
         var calendar = new Calendar("/dav/cal/" + file + "/", name);
@@ -98,7 +107,7 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
             return "propfind";
         }
 
-        var root = body.Length == 0 ? null : XDocument.Parse(body).Root?.Name.LocalName;
+        var root = method != "REPORT" || body.Length == 0 ? null : XDocument.Parse(body).Root?.Name.LocalName;
         return root ?? method.ToLowerInvariant();
     }
 
@@ -117,6 +126,11 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
             return Propfind(path, depth, XDocument.Parse(body));
         }
 
+        if (request.Method == HttpMethod.Put)
+        {
+            return Put(request, path, body);
+        }
+
         if (!Calendars.TryGetValue(path, out var calendar))
         {
             return new HttpResponseMessage(HttpStatusCode.NotFound);
@@ -126,9 +140,33 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
         {
             "sync-collection" => SyncCollection(calendar, XDocument.Parse(body)),
             "calendar-multiget" => Multiget(calendar, XDocument.Parse(body)),
-            "calendar-query" => Query(calendar),
+            "calendar-query" => Query(calendar, XDocument.Parse(body)),
             _ => new HttpResponseMessage(HttpStatusCode.NotImplemented),
         };
+    }
+
+    private HttpResponseMessage Put(HttpRequestMessage request, string path, string body)
+    {
+        var ifMatch = request.Headers.TryGetValues("If-Match", out var values) ? values.Single() : null;
+        Puts.Add((path, ifMatch, body));
+        if (PutStatus is { } forced)
+        {
+            return new HttpResponseMessage(forced);
+        }
+
+        var calendar = Calendars.Values.FirstOrDefault(c => path.StartsWith(c.Path, StringComparison.Ordinal));
+        if (calendar is null || !calendar.Resources.TryGetValue(path, out var existing))
+        {
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        }
+
+        if (ifMatch is not null && ifMatch != existing.ETag)
+        {
+            return new HttpResponseMessage(HttpStatusCode.PreconditionFailed);
+        }
+
+        calendar.Put(path[calendar.Path.Length..], body);
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
     }
 
     private HttpResponseMessage Propfind(string path, string depth, XDocument request)
@@ -196,6 +234,11 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
         if (wanted.Contains(C + "supported-calendar-component-set"))
         {
             prop.Add(new XElement(C + "supported-calendar-component-set", new XElement(C + "comp", new XAttribute("name", c.Components))));
+        }
+
+        if (wanted.Contains(D + "current-user-privilege-set") && c.Privileges is not null)
+        {
+            prop.Add(new XElement(D + "current-user-privilege-set", c.Privileges.Select(p => new XElement(D + "privilege", new XElement(D + p)))));
         }
 
         if (wanted.Contains(Cs + "getctag") && SupportsCTag)
@@ -281,9 +324,12 @@ internal sealed class FakeCalDavServer : HttpMessageHandler
         return Multistatus(responses);
     }
 
-    private static HttpResponseMessage Query(Calendar calendar) =>
-        Multistatus(calendar.Resources.Select(kv =>
+    private static HttpResponseMessage Query(Calendar calendar, XDocument request)
+    {
+        var uid = request.Descendants(C + "text-match").FirstOrDefault()?.Value;
+        return Multistatus(calendar.Resources.Where(kv => uid is null || kv.Value.Ics.Contains("UID:" + uid, StringComparison.Ordinal)).Select(kv =>
             Response(kv.Key, new XElement(D + "prop", new XElement(D + "getetag", kv.Value.ETag), new XElement(C + "calendar-data", kv.Value.Ics)))));
+    }
 
     private static XElement Response(string href, XElement prop) =>
         new(D + "response", new XElement(D + "href", href), new XElement(D + "propstat", prop, new XElement(D + "status", "HTTP/1.1 200 OK")));

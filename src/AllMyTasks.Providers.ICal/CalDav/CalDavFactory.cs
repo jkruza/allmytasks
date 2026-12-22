@@ -12,6 +12,7 @@ public sealed class CalDavFactory(HttpMessageHandler? handler = null, ILogger? l
     public const string UserField = "username";
     public const string PasswordField = "password";
     public const string InsecureField = "allowInsecure";
+    public const string AllowChangesField = "allowChanges";
 
     private readonly HttpMessageHandler _handler = handler ?? IcalFeedClient.CreateDefaultHandler();
     private readonly bool _ownsHandler = handler is null;
@@ -26,6 +27,11 @@ public sealed class CalDavFactory(HttpMessageHandler? handler = null, ILogger? l
         new SourceConfigField(UserField, "User name", FieldKind.Text, Required: true),
         new SourceConfigField(PasswordField, "Password", FieldKind.Password, Required: true, Help: "Use an app password if your provider offers them. It is stored in your system keyring."),
         new SourceConfigField(InsecureField, "Allow insecure connection (http)", FieldKind.Bool, Help: "Sends the password unencrypted. Only for servers on a network you fully trust."),
+        new SourceConfigField(
+            AllowChangesField,
+            "Allow All My Tasks to move events (preview)",
+            FieldKind.Bool,
+            Help: "Preview of write support. Off by default: the app only reads. When on, the app can move single events you pick, on calendars your server lets you change; it never creates, edits or deletes events, and does not move repeating events or events with attendees. Some servers do not say what you may change, and their calendars stay read-only."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15."),
     ],
     "The address of your CalDAV server (Nextcloud, for example), your user name and a password; use an app password if your provider offers one.");
@@ -50,6 +56,8 @@ public sealed class CalDavFactory(HttpMessageHandler? handler = null, ILogger? l
             config.Get(UserField) ?? string.Empty,
             ct => secrets.GetAsync(sourceId, PasswordField, ct),
             insecure);
-        return new CalDavSource(sourceId, displayName, url, client, logger);
+        return string.Equals(config.Get(AllowChangesField), "true", StringComparison.OrdinalIgnoreCase)
+            ? new WritableCalDavSource(sourceId, displayName, url, client, logger)
+            : new CalDavSource(sourceId, displayName, url, client, logger);
     }
 }
