@@ -157,14 +157,72 @@ public class WriteTests
     }
 
     [Fact]
-    public async Task Repeating_events_are_refused_even_if_the_app_asked()
+    public async Task The_series_itself_is_refused_even_if_the_app_asked()
     {
         var (handler, series) = Create((_, _) => Event(",\"recurrence\":[\"RRULE:FREQ=DAILY\"]"));
         var (_, instance) = Create((_, _) => Event(",\"recurringEventId\":\"base\""));
 
         await Assert.ThrowsAsync<SourceException>(() => Writable(series).RescheduleAsync(Meeting, Moved, null, Guid.NewGuid(), Ct));
         await Assert.ThrowsAsync<SourceException>(() => Writable(instance).RescheduleAsync(Meeting, Moved, null, Guid.NewGuid(), Ct));
-        await Assert.ThrowsAsync<SourceException>(() => Writable(instance).RescheduleAsync(Meeting with { RecurrenceId = NewStart }, Moved, null, Guid.NewGuid(), Ct));
+
+        Assert.DoesNotContain(handler.ApiRequests, r => r.Method == HttpMethod.Patch);
+    }
+
+    private static readonly DateTimeOffset Original = new(2026, 11, 2, 8, 0, 0, TimeSpan.Zero);
+
+    private static HttpResponseMessage Instances(string items) => FakeHandler.Json("{\"items\":[" + items + "]}");
+
+    private const string _instanceJson = "{\"id\":\"e1_20261102T080000Z\",\"etag\":\"\\\"etag-i\\\"\",\"status\":\"confirmed\",\"updated\":\"2026-10-26T09:30:00.000Z\",\"recurringEventId\":\"e1\"}";
+
+    [Fact]
+    public async Task One_occurrence_is_found_by_its_original_start_and_patched_as_its_own_event()
+    {
+        var (handler, source) = Create((_, _) => Instances(_instanceJson));
+
+        var result = await Writable(source).RescheduleAsync(Meeting with { RecurrenceId = Original }, Moved, "2026-10-26T09:30:00.0000000+00:00", Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        var calls = handler.ApiRequests.ToList();
+        Assert.Equal([HttpMethod.Get, HttpMethod.Patch], calls.Select(c => c.Method));
+        Assert.Equal("/calendar/v3/calendars/cal1/events/e1/instances", calls[0].RequestUri!.AbsolutePath);
+        Assert.Equal("2026-11-02T08:00:00Z", Setup.Query(calls[0], "originalStart"));
+        Assert.Equal("/calendar/v3/calendars/cal1/events/e1_20261102T080000Z", calls[1].RequestUri!.AbsolutePath);
+        Assert.Equal("\"etag-i\"", Assert.Single(calls[1].Headers.GetValues("If-Match")));
+        var body = JsonDocument.Parse(handler.Requests.Last().Body).RootElement;
+        Assert.Equal(["end", "start"], body.EnumerateObject().Select(p => p.Name).Order());
+    }
+
+    [Fact]
+    public async Task An_all_day_occurrence_is_looked_up_as_a_date_when_the_time_form_finds_nothing()
+    {
+        var midnight = new DateTimeOffset(2026, 11, 2, 0, 0, 0, TimeSpan.Zero);
+        var (handler, source) = Create((request, _) => request.Method == HttpMethod.Get && Setup.Query(request, "originalStart")!.Contains('T', StringComparison.Ordinal) ? Instances(string.Empty) : request.Method == HttpMethod.Get ? Instances(_instanceJson) : Event());
+
+        var result = await Writable(source).RescheduleAsync(Meeting with { RecurrenceId = midnight }, new AllDayEvent(new DateOnly(2026, 11, 4), new DateOnly(2026, 11, 5)), null, Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        Assert.Equal(["2026-11-02T00:00:00Z", "2026-11-02"], handler.ApiRequests.Where(r => r.Method == HttpMethod.Get).Select(r => Setup.Query(r, "originalStart")));
+    }
+
+    [Fact]
+    public async Task A_missing_occurrence_is_not_found_and_the_attendee_rule_still_holds_for_it()
+    {
+        var (gone, a) = Create((_, _) => Instances(string.Empty));
+        var (others, b) = Create((_, _) => Instances(_instanceJson.Replace("}", ",\"attendees\":[{\"self\":true},{}]}", StringComparison.Ordinal)));
+
+        Assert.Equal(WriteOutcome.NotFound, (await Writable(a).RescheduleAsync(Meeting with { RecurrenceId = Original }, Moved, null, Guid.NewGuid(), Ct)).Outcome);
+        await Writable(b).RescheduleAsync(Meeting with { RecurrenceId = Original }, Moved, null, Guid.NewGuid(), Ct);
+
+        Assert.DoesNotContain(gone.ApiRequests, r => r.Method == HttpMethod.Patch);
+        Assert.Equal("all", Setup.Query(others.ApiRequests.Last(), "sendUpdates"));
+    }
+
+    [Fact]
+    public async Task An_occurrence_that_changed_after_the_user_saw_it_is_a_conflict()
+    {
+        var (handler, source) = Create((_, _) => Instances(_instanceJson));
+
+        await Assert.ThrowsAsync<SourceConflictException>(() => Writable(source).RescheduleAsync(Meeting with { RecurrenceId = Original }, Moved, "2026-10-25T09:30:00.0000000+00:00", Guid.NewGuid(), Ct));
 
         Assert.DoesNotContain(handler.ApiRequests, r => r.Method == HttpMethod.Patch);
     }

@@ -1,4 +1,5 @@
 using AllMyTasks.Core.Calendar;
+using AllMyTasks.Core.Model;
 using AllMyTasks.Core.Tasks;
 
 namespace AllMyTasks.Core.Changes;
@@ -8,17 +9,13 @@ public static class EventReschedule
 {
     /// <summary>Why an event cannot be moved from the app, or null when it can.</summary>
     /// <remarks>
-    /// Repeating events (a series or one of its occurrences) are not moved: the right scope (this one, all, from here on)
-    /// is a decision of its own. An event with other attendees is moved only by its organiser, because everyone is told.
+    /// A repeating event is moved one occurrence at a time (see <see cref="KeyOf"/>); moving the whole series or "this and the
+    /// following" changes what the series means and is not offered. An event with other attendees is moved only by its
+    /// organiser, because everyone is told.
     /// </remarks>
     public static string? WhyNot(CalendarEvent calendarEvent)
     {
         Guard.NotNull(calendarEvent);
-        if (calendarEvent.Recurrence is not null || calendarEvent.Key.IsOverride)
-        {
-            return "Repeating events cannot be moved from the app yet.";
-        }
-
         if (calendarEvent.Status == EventStatus.Cancelled)
         {
             return "This event is cancelled.";
@@ -31,6 +28,27 @@ public static class EventReschedule
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The key a move of this occurrence is queued under. A single event, and an occurrence that already is an exception
+    /// (<see cref="ItemKey.IsOverride"/>), use the key they have. A generated occurrence of a series uses the series' key with
+    /// <see cref="ItemKey.RecurrenceId"/> set to the original start of the occurrence (midnight UTC for an all-day one).
+    /// </summary>
+    public static ItemKey KeyOf(EventOccurrence occurrence, TimeZoneInfo zone)
+    {
+        Guard.NotNull(occurrence);
+        Guard.NotNull(zone);
+        var calendarEvent = occurrence.Event;
+        if (calendarEvent.Key.IsOverride || calendarEvent.Recurrence is null)
+        {
+            return calendarEvent.Key;
+        }
+
+        var recurrenceId = occurrence.Time is AllDayEvent allDay
+            ? new DateTimeOffset(allDay.Start.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero)
+            : occurrence.Time.StartInstant(zone);
+        return calendarEvent.Key with { RecurrenceId = recurrenceId };
     }
 
     /// <summary>

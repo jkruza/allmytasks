@@ -118,6 +118,83 @@ public class CalDavWriteTests
         Assert.Null(IcsEditor.Move(Ics(_single), "other", Utc(20, 9), Now));
     }
 
+    // ---- One occurrence of a series ------------------------------------------------------------
+
+    private const string _series = "BEGIN:VEVENT\nUID:s1\nDTSTAMP:20261001T000000Z\nDTSTART:20261019T090000Z\nDTEND:20261019T100000Z\nRRULE:FREQ=DAILY\nSUMMARY:Standup\nSEQUENCE:4\nBEGIN:VALARM\nTRIGGER:-PT10M\nACTION:DISPLAY\nEND:VALARM\nEND:VEVENT";
+
+    [Fact]
+    public void An_occurrence_without_an_exception_gets_one_that_copies_the_series_event_without_its_rule()
+    {
+        var edit = IcsEditor.Move(Ics(_series), "s1", Utc(21, 14), Now, Utc(21, 9).Start)!;
+
+        Assert.True(edit.Changed);
+        Assert.Equal(2, edit.Text.Split("BEGIN:VEVENT").Length - 1);
+        var added = edit.Text[edit.Text.LastIndexOf("BEGIN:VEVENT", StringComparison.Ordinal)..];
+        Assert.Contains("UID:s1\r\n", added);
+        Assert.Contains("RECURRENCE-ID:20261021T090000Z\r\n", added);
+        Assert.Contains("DTSTART:20261021T140000Z\r\n", added);
+        Assert.Contains("DTEND:20261021T150000Z\r\n", added);
+        Assert.Contains("SUMMARY:Standup\r\n", added);
+        Assert.Contains("BEGIN:VALARM\r\nTRIGGER:-PT10M\r\nACTION:DISPLAY\r\nEND:VALARM\r\n", added);
+        Assert.DoesNotContain("RRULE", added);
+        Assert.EndsWith("END:VEVENT\r\nEND:VCALENDAR\r\n", edit.Text);
+
+        // The series' own event is exactly as it was.
+        var master = edit.Text[..edit.Text.IndexOf("END:VEVENT", StringComparison.Ordinal)];
+        Assert.Contains("RRULE:FREQ=DAILY\r\n", master);
+        Assert.Contains("DTSTART:20261019T090000Z\r\n", master);
+        Assert.Contains("SEQUENCE:4\r\n", master);
+    }
+
+    [Fact]
+    public void An_existing_exception_is_changed_in_place_and_is_found_by_its_recurrence_id()
+    {
+        var withException = _series.Replace("END:VEVENT", "END:VEVENT\nBEGIN:VEVENT\nUID:s1\nRECURRENCE-ID:20261021T090000Z\nDTSTART:20261021T100000Z\nDTEND:20261021T110000Z\nSUMMARY:Standup (late)\nLAST-MODIFIED:20261003T000000Z\nEND:VEVENT");
+        var text = Ics(withException);
+
+        var edit = IcsEditor.Move(text, "s1", Utc(22, 8), Now, Utc(21, 9).Start)!;
+
+        Assert.Equal(new DateTimeOffset(2026, 10, 3, 0, 0, 0, TimeSpan.Zero), edit.LastModified);
+        Assert.Equal(2, edit.Text.Split("BEGIN:VEVENT").Length - 1);
+        Assert.Contains("DTSTART:20261022T080000Z\r\n", edit.Text);
+        Assert.Contains("RECURRENCE-ID:20261021T090000Z\r\n", edit.Text);
+        Assert.Contains("SUMMARY:Standup (late)\r\n", edit.Text);
+    }
+
+    [Fact]
+    public void Occurrences_of_all_day_and_zoned_series_are_identified_in_the_series_own_form()
+    {
+        var allDay = Ics("BEGIN:VEVENT\nUID:a1\nDTSTART;VALUE=DATE:20261201\nDTEND;VALUE=DATE:20261202\nRRULE:FREQ=WEEKLY\nEND:VEVENT");
+        var zoned = Ics("BEGIN:VEVENT\nUID:z1\nDTSTART;TZID=Europe/Warsaw:20261019T100000\nDTEND;TZID=Europe/Warsaw:20261019T110000\nRRULE:FREQ=DAILY\nEND:VEVENT");
+        var warsaw = TimeZoneInfo.FindSystemTimeZoneById("Europe/Warsaw");
+        var original = new DateTimeOffset(2026, 10, 21, 8, 0, 0, TimeSpan.Zero);
+        var moved = new DateTimeOffset(2026, 10, 22, 16, 0, 0, TimeSpan.FromHours(2));
+
+        var a = IcsEditor.Move(allDay, "a1", new AllDayEvent(new DateOnly(2026, 12, 10), new DateOnly(2026, 12, 11)), Now, new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero))!;
+        var z = IcsEditor.Move(zoned, "z1", new TimedEvent(moved, moved.AddHours(1), "Europe/Warsaw"), Now, original, warsaw)!;
+
+        Assert.Contains("RECURRENCE-ID;VALUE=DATE:20261208\r\n", a.Text);
+        Assert.Contains("DTSTART;VALUE=DATE:20261210\r\n", a.Text);
+        Assert.Contains("DTEND;VALUE=DATE:20261211\r\n", a.Text);
+        Assert.Contains("RECURRENCE-ID;TZID=Europe/Warsaw:20261021T100000\r\n", z.Text);
+        Assert.Contains("DTSTART;TZID=Europe/Warsaw:20261022T160000\r\n", z.Text);
+    }
+
+    [Fact]
+    public void Moving_an_occurrence_to_where_the_series_has_it_changes_nothing_and_unsuitable_series_are_refused()
+    {
+        var same = IcsEditor.Move(Ics(_series), "s1", Utc(21, 9), Now, Utc(21, 9).Start)!;
+        var withAttendee = Ics(_series.Replace("SUMMARY:Standup", "ATTENDEE:mailto:a@example.com\nSUMMARY:Standup"));
+        var thisAndFuture = Ics(_series.Replace("END:VEVENT", "END:VEVENT\nBEGIN:VEVENT\nUID:s1\nRECURRENCE-ID;RANGE=THISANDFUTURE:20261030T090000Z\nDTSTART:20261030T100000Z\nEND:VEVENT"));
+        var cancelledException = Ics(_series.Replace("END:VEVENT", "END:VEVENT\nBEGIN:VEVENT\nUID:s1\nRECURRENCE-ID:20261021T090000Z\nSTATUS:CANCELLED\nDTSTART:20261021T090000Z\nEND:VEVENT"));
+
+        Assert.False(same.Changed);
+        Assert.Throws<SourceException>(() => IcsEditor.Move(withAttendee, "s1", Utc(21, 14), Now, Utc(21, 9).Start));
+        Assert.Throws<SourceException>(() => IcsEditor.Move(thisAndFuture, "s1", Utc(21, 14), Now, Utc(21, 9).Start));
+        Assert.Throws<SourceException>(() => IcsEditor.Move(Ics(_single), "e1", Utc(21, 14), Now, Utc(21, 9).Start));
+        Assert.Null(IcsEditor.Move(cancelledException, "s1", Utc(21, 14), Now, Utc(21, 9).Start));
+    }
+
     [Fact]
     public void A_date_event_cannot_become_a_timed_one()
     {
@@ -260,7 +337,30 @@ public class CalDavWriteTests
     }
 
     [Fact]
-    public async Task A_read_only_calendar_a_repeating_event_and_another_sources_key_are_refused()
+    public async Task One_occurrence_is_moved_by_putting_the_resource_back_with_an_added_exception()
+    {
+        var (server, source, calendar) = await CreateAsync(ics: Ics(_series));
+        var writable = (IWritableCalendarSource)source;
+        var key = new ItemKey("dav-1", "/dav/cal/work/", "s1", Utc(21, 9).Start);
+
+        var result = await writable.RescheduleAsync(key, Utc(21, 14), null, Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        var put = Assert.Single(server.Puts);
+        Assert.Equal("\"2\"", put.IfMatch);
+        Assert.Contains("RECURRENCE-ID:20261021T090000Z", put.Body);
+        Assert.Contains("RRULE:FREQ=DAILY", calendar.Resources["/dav/cal/work/e1.ics"].Ics);
+
+        // After the next sync the series shows the exception as an override of that occurrence.
+        var info = (await source.GetCollectionsAsync(Ct)).Single();
+        var synced = await source.SyncEventsAsync(info, null, Ct);
+        var exception = Assert.Single(synced.Upserts, e => e.Key.IsOverride);
+        Assert.Equal(Utc(21, 14).Start, ((TimedEvent)exception.Time).Start);
+        Assert.Equal(Utc(21, 9).Start, exception.Key.RecurrenceId);
+    }
+
+    [Fact]
+    public async Task A_read_only_calendar_the_whole_series_and_another_sources_key_are_refused()
     {
         var series = Ics("BEGIN:VEVENT\nUID:r1\nDTSTART:20261019T090000Z\nDTEND:20261019T100000Z\nRRULE:FREQ=WEEKLY\nEND:VEVENT");
         var (server, source, calendar) = await CreateAsync(ics: series);
@@ -268,7 +368,6 @@ public class CalDavWriteTests
 
         await Assert.ThrowsAsync<SourceException>(() => writable.RescheduleAsync(Key("r1"), Utc(20, 14), null, Guid.NewGuid(), Ct));
         await Assert.ThrowsAsync<SourceException>(() => writable.RescheduleAsync(new ItemKey("other", "/dav/cal/work/", "r1"), Utc(20, 14), null, Guid.NewGuid(), Ct));
-        await Assert.ThrowsAsync<SourceException>(() => writable.RescheduleAsync(Key("r1") with { RecurrenceId = Now }, Utc(20, 14), null, Guid.NewGuid(), Ct));
         calendar.Privileges = ["read"];
         await source.GetCollectionsAsync(Ct);
         await Assert.ThrowsAsync<SourceException>(() => writable.RescheduleAsync(Key("r1"), Utc(20, 14), null, Guid.NewGuid(), Ct));

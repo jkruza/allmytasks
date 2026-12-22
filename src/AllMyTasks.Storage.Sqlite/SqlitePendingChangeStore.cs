@@ -13,8 +13,8 @@ public sealed class SqlitePendingChangeStore(SqliteDatabase database) : IPending
         await using var connection = await database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
         command.CommandText = """
-            SELECT c.id, c.source_id, c.collection_id, c.item_id, c.kind, c.created_at, c.attempts, c.state, c.error, d.payload, d.base_version
-            FROM pending_changes c LEFT JOIN pending_change_data d ON d.id = c.id
+            SELECT c.id, c.source_id, c.collection_id, c.item_id, c.kind, c.created_at, c.attempts, c.state, c.error, d.payload, d.base_version, o.recurrence_id
+            FROM pending_changes c LEFT JOIN pending_change_data d ON d.id = c.id LEFT JOIN pending_change_occurrence o ON o.id = c.id
             ORDER BY c.created_at, c.rowid;
             """;
         var result = new List<PendingChange>();
@@ -23,7 +23,11 @@ public sealed class SqlitePendingChangeStore(SqliteDatabase database) : IPending
         {
             result.Add(new PendingChange(
                 Guid.Parse(reader.GetString(0), CultureInfo.InvariantCulture),
-                new ItemKey(reader.GetString(1), reader.GetString(2), reader.GetString(3)),
+                new ItemKey(
+                    reader.GetString(1),
+                    reader.GetString(2),
+                    reader.GetString(3),
+                    reader.IsDBNull(11) ? null : DateTimeOffset.Parse(reader.GetString(11), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind)),
                 (PendingKind)reader.GetInt32(4),
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(5)),
                 reader.GetInt32(6),
@@ -75,6 +79,22 @@ public sealed class SqlitePendingChangeStore(SqliteDatabase database) : IPending
         }
 
         await data.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+
+        await using var occurrence = connection.CreateCommand();
+        occurrence.Transaction = transaction;
+        occurrence.CommandText = change.Key.RecurrenceId is null
+            ? "DELETE FROM pending_change_occurrence WHERE id = $id;"
+            : """
+                INSERT INTO pending_change_occurrence (id, recurrence_id) VALUES ($id, $rid)
+                ON CONFLICT (id) DO UPDATE SET recurrence_id = excluded.recurrence_id;
+                """;
+        occurrence.Parameters.AddWithValue("$id", change.Id.ToString("D"));
+        if (change.Key.RecurrenceId is { } recurrenceId)
+        {
+            occurrence.Parameters.AddWithValue("$rid", recurrenceId.ToString("O", CultureInfo.InvariantCulture));
+        }
+
+        await occurrence.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
         await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
     }
 
@@ -82,7 +102,7 @@ public sealed class SqlitePendingChangeStore(SqliteDatabase database) : IPending
     {
         await using var connection = await database.OpenConnectionAsync(cancellationToken).ConfigureAwait(false);
         await using var command = connection.CreateCommand();
-        command.CommandText = "DELETE FROM pending_change_data WHERE id = $id; DELETE FROM pending_changes WHERE id = $id;";
+        command.CommandText = "DELETE FROM pending_change_occurrence WHERE id = $id; DELETE FROM pending_change_data WHERE id = $id; DELETE FROM pending_changes WHERE id = $id;";
         command.Parameters.AddWithValue("$id", id.ToString("D"));
         await command.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
     }

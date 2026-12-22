@@ -88,8 +88,23 @@ public static class PendingOverlay
             }
         }
 
-        return moves.Count == 0
-            ? events
-            : [.. events.Select(e => moves.TryGetValue(e.Key, out var time) ? e with { Time = time } : e)];
+        if (moves.Count == 0)
+        {
+            return events;
+        }
+
+        var shown = events.Select(e => moves.TryGetValue(e.Key, out var time) ? e with { Time = time } : e).ToList();
+
+        // One occurrence of a series that was moved but is not an exception in the cache yet: show it as the exception it will become.
+        var known = events.Select(e => e.Key).ToHashSet();
+        foreach (var (key, time) in moves.Where(m => m.Key.IsOverride && !known.Contains(m.Key)))
+        {
+            if (events.FirstOrDefault(e => e.Key == key.Master && e.Recurrence is not null) is { } master)
+            {
+                shown.Add(master with { Key = key, Time = time, Recurrence = null });
+            }
+        }
+
+        return shown;
     }
 }

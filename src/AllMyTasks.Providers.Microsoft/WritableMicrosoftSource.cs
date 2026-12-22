@@ -30,7 +30,7 @@ internal sealed class WritableMicrosoftSource(
         ArgumentNullException.ThrowIfNull(newTime);
         if (key.SourceId != Id || key.IsOverride)
         {
-            throw new SourceException("The event belongs to another source or is part of a repeating event.");
+            throw new SourceException("The event belongs to another source.");
         }
 
         var url = GraphClient.Api($"me/events/{Uri.EscapeDataString(key.ItemId)}?$select={_moveFields}");
@@ -51,9 +51,11 @@ internal sealed class WritableMicrosoftSource(
             return new WriteResult(WriteOutcome.NotFound);
         }
 
-        if (!string.Equals(current.Type, "singleInstance", StringComparison.OrdinalIgnoreCase) || !string.IsNullOrEmpty(current.SeriesMasterId))
+        // A single event, or one occurrence or exception of a series (Outlook stores each as its own event; changing an occurrence
+        // makes it an exception). The series master itself, which carries the rule, is not moved.
+        if (!IsMovable(current))
         {
-            throw new SourceException("This event repeats in Outlook, so it was not moved from the app.");
+            throw new SourceException("This is the whole repeating series in Outlook, so it was not moved from the app.");
         }
 
         if ((current.Attendees?.Count ?? 0) > 0 && !current.IsOrganizer)
@@ -84,6 +86,12 @@ internal sealed class WritableMicrosoftSource(
 
         return new WriteResult(WriteOutcome.Applied);
     }
+
+    private static bool IsMovable(EventDto current) =>
+        current.Type is { } type
+        && (type.Equals("singleInstance", StringComparison.OrdinalIgnoreCase)
+            || type.Equals("occurrence", StringComparison.OrdinalIgnoreCase)
+            || type.Equals("exception", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// The body of a move. A timed event is written in its own zone when that is known (so Outlook keeps showing it there), else in

@@ -517,6 +517,44 @@ public class ChangeTests
     }
 
     [Fact]
+    public void Overlay_shows_a_moved_occurrence_as_the_exception_it_will_become_and_edits_an_existing_one()
+    {
+        var series = Event("s1", recurrence: new Recurrence("FREQ=DAILY"));
+        var exception = Event("s1", key: new ItemKey("s", "cal", "s1", T0.AddDays(2)), time: new TimedEvent(T0.AddDays(2), T0.AddDays(2).AddHours(1)));
+        var first = new TimedEvent(T0.AddDays(1).AddHours(3), T0.AddDays(1).AddHours(4));
+        var second = new TimedEvent(T0.AddDays(2).AddHours(5), T0.AddDays(2).AddHours(6));
+        PendingChange Move(DateTimeOffset original, EventTime to) =>
+            new(Guid.NewGuid(), series.Key with { RecurrenceId = original }, PendingKind.Reschedule, T0, Payload: ChangePayload.EncodeTime(to));
+
+        var shown = PendingOverlay.Apply([series, exception], [Move(T0.AddDays(1), first), Move(T0.AddDays(2), second)]);
+
+        Assert.Equal(3, shown.Count);
+        Assert.Equal(series, shown[0]);
+        Assert.Equal(second, shown.Single(e => e.Key.RecurrenceId == T0.AddDays(2)).Time);
+        var created = shown.Single(e => e.Key.RecurrenceId == T0.AddDays(1));
+        Assert.Equal((first, null, "Event s1"), (created.Time, created.Recurrence, created.Title));
+
+        // No series in the list (not loaded): nothing to base an exception on.
+        Assert.Empty(PendingOverlay.Apply(Array.Empty<CalendarEvent>(), [Move(T0.AddDays(1), first)]));
+    }
+
+    [Fact]
+    public void A_generated_occurrence_is_moved_under_the_series_key_with_its_original_start()
+    {
+        var series = Event("s1", recurrence: new Recurrence("FREQ=DAILY"));
+        var timed = new EventOccurrence(series, new TimedEvent(T0.AddDays(3), T0.AddDays(3).AddHours(1)));
+        var allDaySeries = Event("d1", new AllDayEvent(new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 2)), recurrence: new Recurrence("FREQ=WEEKLY"));
+        var allDay = new EventOccurrence(allDaySeries, new AllDayEvent(new DateOnly(2026, 12, 8), new DateOnly(2026, 12, 9)));
+        var single = Event("one");
+        var alreadyException = Event("s1", key: new ItemKey("s", "cal", "s1", T0.AddDays(1)));
+
+        Assert.Equal(series.Key with { RecurrenceId = T0.AddDays(3) }, EventReschedule.KeyOf(timed, Warsaw));
+        Assert.Equal(allDaySeries.Key with { RecurrenceId = new DateTimeOffset(2026, 12, 8, 0, 0, 0, TimeSpan.Zero) }, EventReschedule.KeyOf(allDay, Warsaw));
+        Assert.Equal(single.Key, EventReschedule.KeyOf(new EventOccurrence(single, single.Time), Warsaw));
+        Assert.Equal(alreadyException.Key, EventReschedule.KeyOf(new EventOccurrence(alreadyException, alreadyException.Time, IsOverride: true), Warsaw));
+    }
+
+    [Fact]
     public async Task Overlay_store_moves_events_for_readers_but_not_in_the_cache()
     {
         var store = new InMemoryStore();
@@ -668,7 +706,7 @@ public class ChangeTests
     // ---- EventReschedule ----
 
     [Fact]
-    public void Only_single_confirmed_events_can_be_moved_and_attendees_need_the_organiser()
+    public void Only_confirmed_events_can_be_moved_and_attendees_need_the_organiser()
     {
         var self = new Attendee("Me", "me@example.org", IsSelf: true);
         var other = new Attendee("Ann", "ann@example.org");
@@ -678,8 +716,8 @@ public class ChangeTests
         Assert.Null(EventReschedule.WhyNot(Event("a", organizer: self, attendees: [self, other])));
         Assert.NotNull(EventReschedule.WhyNot(Event("a", organizer: other, attendees: [self, other])));
         Assert.NotNull(EventReschedule.WhyNot(Event("a", attendees: [self, other])));
-        Assert.NotNull(EventReschedule.WhyNot(Event("a") with { Recurrence = new Recurrence("FREQ=DAILY") }));
-        Assert.NotNull(EventReschedule.WhyNot(Event("a", key: new ItemKey("s", "cal", "a", T0))));
+        Assert.Null(EventReschedule.WhyNot(Event("a") with { Recurrence = new Recurrence("FREQ=DAILY") }));
+        Assert.Null(EventReschedule.WhyNot(Event("a", key: new ItemKey("s", "cal", "a", T0))));
         Assert.NotNull(EventReschedule.WhyNot(Event("a") with { Status = EventStatus.Cancelled }));
         Assert.NotNull(EventReschedule.WhyNot(Event("a") with { AttendeeCount = 30 }));
     }

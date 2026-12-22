@@ -50,7 +50,7 @@ public sealed class MicrosoftFactory(
             AllowChangesField,
             "Allow All My Tasks to move events in Outlook calendar (preview)",
             FieldKind.Bool,
-            Help: "Preview of write support. Off by default: the app only reads. When on, you are asked once more to sign in so Microsoft can give the app permission to change calendar events; the app then only moves single events you pick, never creates, edits or deletes them. Microsoft To Do is never changed."),
+            Help: "Preview of write support. Off by default: the app only reads. When on, you are asked once more to sign in so Microsoft can give the app permission to change calendar events; the app then only moves events you pick (one event of a repeating series, never the whole series), never creates, edits or deletes them. Microsoft To Do is never changed."),
         new SourceConfigField(SyncScheduler.IntervalKey, "Refresh every (minutes)", FieldKind.Number, Help: "Leave blank for 15. After you save, a browser window opens to sign in to your Microsoft account."),
     ],
     "A personal Microsoft account (Outlook.com, Hotmail or Live). After you save, a browser window opens to sign in. Work and school accounts are not supported yet.");

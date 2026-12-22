@@ -127,18 +127,29 @@ public class WriteTests
         Assert.Equal(WriteOutcome.Applied, result.Outcome);
     }
 
-    [Theory]
-    [InlineData("occurrence")]
-    [InlineData("exception")]
-    [InlineData("seriesMaster")]
-    public async Task Repeating_events_are_refused_without_writing(string type)
+    [Fact]
+    public async Task The_whole_series_is_refused_without_writing()
     {
-        var (handler, source) = Create((_, _) => Event(type: type));
+        var (handler, source) = Create((_, _) => Event(type: "seriesMaster"));
 
         var ex = await Assert.ThrowsAsync<SourceException>(() => Writable(source).RescheduleAsync(Meeting, Moved, null, Guid.NewGuid(), Ct));
 
-        Assert.Contains("repeats", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("repeating series", ex.Message, StringComparison.Ordinal);
         Assert.DoesNotContain(handler.Requests, r => r.Request.Method == HttpMethod.Patch);
+    }
+
+    [Theory]
+    [InlineData("occurrence")]
+    [InlineData("exception")]
+    public async Task One_occurrence_or_exception_of_a_series_is_moved_by_its_own_id(string type)
+    {
+        var (handler, source) = Create((_, _) => Event(type: type));
+
+        var result = await Writable(source).RescheduleAsync(Meeting, Moved, null, Guid.NewGuid(), Ct);
+
+        Assert.Equal(WriteOutcome.Applied, result.Outcome);
+        var patch = Assert.Single(handler.Requests, r => r.Request.Method == HttpMethod.Patch);
+        Assert.EndsWith("/me/events/e1", patch.Request.RequestUri!.AbsolutePath, StringComparison.Ordinal);
     }
 
     [Fact]

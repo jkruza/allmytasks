@@ -13,16 +13,19 @@ internal sealed record IcsEdit(string Text, bool Changed, DateTimeOffset? LastMo
 
 /// <summary>
 /// Changes the start and end of one event inside the text of a calendar resource and leaves every other line as the server sent it
-/// (including line folding, unknown properties, alarms and time zone definitions). Only single events qualify: a series, an
-/// override, a cancelled event or an event with attendees is refused, because the right change there is not "move".
+/// (including line folding, unknown properties, alarms and time zone definitions). A single event, or one occurrence of a series
+/// (an exception, <c>RECURRENCE-ID</c>), can be moved. The series itself, a cancelled event and an event with attendees are
+/// refused, because the right change there is not "move this".
 /// </summary>
 internal static class IcsEditor
 {
     /// <summary>
-    /// Moves the event with <paramref name="uid"/> to <paramref name="newTime"/>. Throws <see cref="SourceException"/> when the
-    /// event is not a plain single event, and returns null when the resource has no such event (or it is cancelled).
+    /// Moves the event with <paramref name="uid"/> to <paramref name="newTime"/>; with <paramref name="occurrence"/> (the original start
+    /// of the occurrence, midnight UTC for an all-day one) only that occurrence of the series is moved, as an exception that is
+    /// added or changed. Throws <see cref="SourceException"/> when the event is not one that can be moved, and returns null when the
+    /// resource has no such event or occurrence (or it is cancelled). <paramref name="zone"/> is the zone floating times mean.
     /// </summary>
-    public static IcsEdit? Move(string text, string uid, EventTime newTime, DateTimeOffset now)
+    public static IcsEdit? Move(string text, string uid, EventTime newTime, DateTimeOffset now, DateTimeOffset? occurrence = null, TimeZoneInfo? zone = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         ArgumentNullException.ThrowIfNull(uid);
@@ -31,31 +34,66 @@ internal static class IcsEditor
         var eol = text.Contains("\r\n", StringComparison.Ordinal) ? "\r\n" : "\n";
         var physical = text.Split('\n').Select(l => l.TrimEnd('\r')).ToList();
         var lines = Unfold(physical);
-
-        // The VEVENT blocks (as ranges of logical lines), with the property lines that sit directly in them (not in an alarm).
-        var blocks = Blocks(lines);
-        var matching = blocks.Where(b => b.Properties.Any(p => p.Name == "UID" && p.Value.Trim() == uid)).ToList();
+        var matching = Blocks(lines).Where(b => b.Properties.Any(p => p.Name == "UID" && p.Value.Trim() == uid)).ToList();
         if (matching.Count == 0)
         {
             return null;
         }
 
+        zone ??= TimeZoneInfo.Utc;
+        Block? master = null;
         var block = matching[0];
-        if (matching.Count > 1 || block.Properties.Any(p => p.Name is "RECURRENCE-ID" or "RRULE" or "RDATE" or "EXDATE"))
+        if (occurrence is null)
         {
-            throw new SourceException("This event repeats on the server, so it was not moved from the app.");
+            if (matching.Count > 1 || IsSeriesPart(block))
+            {
+                throw new SourceException("This event repeats on the server, so it was not moved from the app.");
+            }
+        }
+        else
+        {
+            master = matching.FirstOrDefault(b => b.Properties.All(p => p.Name != "RECURRENCE-ID"));
+            if (master is null || master.Properties.All(p => p.Name is not ("RRULE" or "RDATE")))
+            {
+                throw new SourceException("This is not an occurrence of a repeating event on the server, so it was not moved from the app.");
+            }
+
+            if (matching.Any(b => b.Properties.Any(p => p.Name == "RECURRENCE-ID" && p.Params.ContainsKey("RANGE"))))
+            {
+                throw new SourceException("This repeating event has a change that applies to all later events, so it was not moved from the app.");
+            }
+
+            block = matching.FirstOrDefault(b => b.Properties.FirstOrDefault(p => p.Name == "RECURRENCE-ID") is { } rid && InstantOf(rid, zone) == occurrence.Value.ToUniversalTime()) ?? master;
         }
 
-        if (block.Properties.Any(p => p.Name == "STATUS" && p.Value.Trim().Equals("CANCELLED", StringComparison.OrdinalIgnoreCase)))
+        if (IsCancelled(block) || (master is not null && IsCancelled(master)))
         {
             return null;
         }
 
-        if (block.Properties.Any(p => p.Name == "ATTENDEE"))
+        if (matching.Any(b => b.Properties.Any(p => p.Name == "ATTENDEE")))
         {
             throw new SourceException("This event has attendees, and the server may tell them about a change, so it was not moved from the app.");
         }
 
+        // No exception for this occurrence yet: it gets one.
+        if (occurrence is { } original && ReferenceEquals(block, master))
+        {
+            return AddException(lines, physical, eol, master!, original, newTime, now, zone);
+        }
+
+        return Edit(lines, eol, block, newTime, now);
+    }
+
+    private static bool IsSeriesPart(Block block) =>
+        block.Properties.Any(p => p.Name is "RECURRENCE-ID" or "RRULE" or "RDATE" or "EXDATE");
+
+    private static bool IsCancelled(Block block) =>
+        block.Properties.Any(p => p.Name == "STATUS" && p.Value.Trim().Equals("CANCELLED", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>Rewrites the start and end of the event of <paramref name="block"/> in place.</summary>
+    private static IcsEdit Edit(List<Logical> lines, string eol, Block block, EventTime newTime, DateTimeOffset now)
+    {
         var start = block.Properties.FirstOrDefault(p => p.Name == "DTSTART")
             ?? throw new SourceException("This event has no start time, so it was not moved from the app.");
         var end = block.Properties.FirstOrDefault(p => p.Name == "DTEND");
@@ -74,7 +112,7 @@ internal static class IcsEditor
         var lastModified = block.Properties.FirstOrDefault(p => p.Name == "LAST-MODIFIED") is { } lm ? ParseUtc(lm.Value) : null;
         if (!changed)
         {
-            return new IcsEdit(text, false, lastModified);
+            return new IcsEdit(string.Join(eol, lines.SelectMany(l => l.Physical)), false, lastModified);
         }
 
         var replace = new Dictionary<Logical, string?> { [start] = newStart };
@@ -124,6 +162,104 @@ internal static class IcsEditor
         }
 
         return new IcsEdit(string.Join(eol, output), true, lastModified);
+    }
+
+    /// <summary>
+    /// Adds an exception for one occurrence: a copy of the series' event without its repeat rule, with <c>RECURRENCE-ID</c> set to
+    /// the original start and the new start and end. Everything else of the series' event (title, notes, alarms...) is copied.
+    /// </summary>
+    private static IcsEdit AddException(List<Logical> lines, List<string> physical, string eol, Block master, DateTimeOffset original, EventTime newTime, DateTimeOffset now, TimeZoneInfo zone)
+    {
+        var start = master.Properties.FirstOrDefault(p => p.Name == "DTSTART")
+            ?? throw new SourceException("This event has no start time, so it was not moved from the app.");
+        var startKind = Kind.Of(start);
+        if ((newTime is AllDayEvent) != startKind.IsDate)
+        {
+            throw new SourceConflictException("The event was changed on the server after you saw it. Retry to move it anyway, or discard this change.");
+        }
+
+        var lastModified = master.Properties.FirstOrDefault(p => p.Name == "LAST-MODIFIED") is { } lm ? ParseUtc(lm.Value) : null;
+
+        // The occurrence as the series generates it, written the way the series writes its start.
+        EventTime generated = newTime is AllDayEvent
+            ? new AllDayEvent(DateOnly.FromDateTime(original.UtcDateTime), DateOnly.FromDateTime(original.UtcDateTime).AddDays(1))
+            : new TimedEvent(TimeZoneInfo.ConvertTime(original, startKind.IsFloating ? zone : TimeZoneInfo.Utc), TimeZoneInfo.ConvertTime(original, startKind.IsFloating ? zone : TimeZoneInfo.Utc));
+        var sameAsGenerated = newTime switch
+        {
+            AllDayEvent a => generated is AllDayEvent g && a.Start == g.Start,
+            TimedEvent t => t.Start == original,
+            _ => false,
+        };
+        if (sameAsGenerated)
+        {
+            return new IcsEdit(string.Join(eol, physical), false, lastModified);
+        }
+
+        var skipped = new HashSet<string> { "UID", "DTSTAMP", "DTSTART", "DTEND", "DURATION", "RRULE", "RDATE", "EXDATE", "EXRULE", "RECURRENCE-ID", "SEQUENCE", "LAST-MODIFIED" };
+        var copy = new List<string>
+        {
+            "BEGIN:VEVENT",
+            "UID:" + master.Properties.First(p => p.Name == "UID").Value.Trim(),
+            "DTSTAMP:" + now.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture),
+            Render("RECURRENCE-ID", generated, isEnd: false, startKind, startKind),
+            Render("DTSTART", newTime, isEnd: false, startKind, startKind),
+            Render("DTEND", newTime, isEnd: true, master.Properties.FirstOrDefault(p => p.Name == "DTEND") is { } e ? Kind.Of(e) : startKind, startKind),
+            "LAST-MODIFIED:" + now.ToUniversalTime().ToString("yyyyMMdd'T'HHmmss'Z'", CultureInfo.InvariantCulture),
+            "SEQUENCE:" + (master.Properties.FirstOrDefault(p => p.Name == "SEQUENCE") is { } sq && int.TryParse(sq.Value.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var seq) ? seq : 0).ToString(CultureInfo.InvariantCulture),
+        };
+        var depth = 0;
+        foreach (var line in lines.Skip(master.Begin + 1).Take(master.End - master.Begin - 1))
+        {
+            var upper = line.Unfolded.Trim().ToUpperInvariant();
+            var isBegin = upper.StartsWith("BEGIN:", StringComparison.Ordinal);
+            if (depth == 0 && !isBegin && skipped.Contains(line.Name))
+            {
+                continue;
+            }
+
+            copy.AddRange(line.Physical);
+            depth += isBegin ? 1 : upper.StartsWith("END:", StringComparison.Ordinal) ? -1 : 0;
+        }
+
+        copy.Add("END:VEVENT");
+
+        // After the last event of the resource, or before END:VCALENDAR when there is none (not possible here: the series is one).
+        var lastEnd = Blocks(lines).Max(b => b.End);
+        var output = new List<string>();
+        for (var i = 0; i < lines.Count; i++)
+        {
+            output.AddRange(lines[i].Physical);
+            if (i == lastEnd)
+            {
+                output.AddRange(copy);
+            }
+        }
+
+        return new IcsEdit(string.Join(eol, output), true, lastModified);
+    }
+
+    /// <summary>The instant a <c>DTSTART</c> or <c>RECURRENCE-ID</c> names: midnight UTC for a date, else the UTC instant (floating times in <paramref name="zone"/>).</summary>
+    private static DateTimeOffset? InstantOf(Logical property, TimeZoneInfo zone)
+    {
+        var kind = Kind.Of(property);
+        var value = property.Value.Trim();
+        if (kind.IsDate)
+        {
+            return DateTimeOffset.TryParseExact(value, "yyyyMMdd", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out var day) ? day : null;
+        }
+
+        if (kind.IsUtc)
+        {
+            return ParseUtc(value);
+        }
+
+        if (!DateTime.TryParseExact(value, "yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture, DateTimeStyles.None, out var wall))
+        {
+            return null;
+        }
+
+        var local = kind.Resolved ?? zone;
+        return new DateTimeOffset(wall, local.GetUtcOffset(wall)).ToUniversalTime();
     }
 
     /// <summary>The <c>LAST-MODIFIED</c> of the event with this UID, for the version check; null when there is none or no such event.</summary>
@@ -220,7 +356,11 @@ internal static class IcsEditor
         public string Value { get; } = ValueOf(string.Concat(physical.Select((l, i) => i == 0 ? l : l[1..])));
     }
 
-    private sealed record Block(List<Logical> Properties);
+    /// <summary>One <c>VEVENT</c>: the indexes of its BEGIN and END lines and the property lines that sit directly in it (not in an alarm).</summary>
+    private sealed record Block(int Begin, List<Logical> Properties)
+    {
+        public int End { get; set; }
+    }
 
     private static List<Logical> Unfold(List<string> physical)
     {
@@ -245,14 +385,15 @@ internal static class IcsEditor
         var blocks = new List<Block>();
         Block? current = null;
         var nested = 0;
-        foreach (var line in lines)
+        for (var i = 0; i < lines.Count; i++)
         {
+            var line = lines[i];
             var upper = line.Unfolded.Trim().ToUpperInvariant();
             if (current is null)
             {
                 if (upper == "BEGIN:VEVENT")
                 {
-                    current = new Block([]);
+                    current = new Block(i, []);
                 }
 
                 continue;
@@ -264,6 +405,7 @@ internal static class IcsEditor
             }
             else if (upper == "END:VEVENT" && nested == 0)
             {
+                current.End = i;
                 blocks.Add(current);
                 current = null;
             }
