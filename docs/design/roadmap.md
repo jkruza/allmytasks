@@ -74,7 +74,7 @@ data (DST days, overlaps, multi-day) instead of whatever one calendar happens to
 
 - `SyncEngine`, scheduling, backoff, per-source status, empty-snapshot guard.
 - Source status UI: last synced, errors, refresh.
-- "Add source" UI driven by `ISourceFactory` schema.
+- "Add source" UI driven by `ISourceFactory` schema. The dialog caps its height at 90% of the screen's working area; the form scrolls while the title and Cancel/Save stay pinned (#192).
 
 ### M5: iCalendar feed provider (M)
 
