@@ -4,7 +4,7 @@
         xmlns:core="using:AllMyTasks.Core.Sync"
         x:Class="AllMyTasks.Views.SourceEditorWindow"
         x:DataType="vm:SourceEditorViewModel"
-        Title="{Binding Title}" Width="480" SizeToContent="Height" CanResize="True" MinWidth="400" MinHeight="260"
+        Title="{Binding Title}" Width="480" SizeToContent="Height" CanResize="False"
         WindowStartupLocation="CenterOwner">
   <DockPanel Margin="20">
     <TextBlock DockPanel.Dock="Top" Margin="0,0,0,12" Classes="title" Text="{Binding Title}" />
@@ -17,43 +17,43 @@
       </StackPanel>
     </StackPanel>
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-    <StackPanel Spacing="12" Margin="0,0,12,0">
-    <StackPanel Spacing="4" IsVisible="{Binding !IsEdit}">
-      <TextBlock Text="Type" />
-      <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch">
-        <ComboBox.ItemTemplate>
-          <DataTemplate x:DataType="core:ISourceFactory"><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
-        </ComboBox.ItemTemplate>
-      </ComboBox>
-    </StackPanel>
-    <Border Classes="card" IsVisible="{Binding WhatYouNeed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
-      <StackPanel Spacing="2">
-        <TextBlock Classes="section" Text="What you need" />
-        <TextBlock Text="{Binding WhatYouNeed}" TextWrapping="Wrap" />
+      <StackPanel Spacing="12">
+      <StackPanel Spacing="4" IsVisible="{Binding !IsEdit}">
+        <TextBlock Text="Type" />
+        <ComboBox ItemsSource="{Binding Kinds}" SelectedItem="{Binding SelectedKind}" HorizontalAlignment="Stretch">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="core:ISourceFactory"><TextBlock Text="{Binding DisplayName}" /></DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
       </StackPanel>
-    </Border>
-    <StackPanel Spacing="4">
-      <TextBlock Text="Name *" />
-      <TextBox Text="{Binding Name}" />
-      <TextBlock Classes="error" Text="{Binding NameError}" IsVisible="{Binding NameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-    </StackPanel>
-    <ItemsControl ItemsSource="{Binding Fields}">
-      <ItemsControl.ItemTemplate>
-        <DataTemplate x:DataType="vm:FieldViewModel">
-          <StackPanel Spacing="4" Margin="0,0,0,12">
-            <TextBlock Text="{Binding Label}" IsVisible="{Binding IsText}" />
-            <TextBox Text="{Binding Value}" PasswordChar="{Binding PasswordChar}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsText}" />
-            <CheckBox IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}">
-              <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
-            </CheckBox>
-            <TextBlock Classes="small" Text="{Binding Help}" TextWrapping="Wrap"
-                       IsVisible="{Binding Help, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
-            <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
-          </StackPanel>
-        </DataTemplate>
-      </ItemsControl.ItemTemplate>
-    </ItemsControl>
-    </StackPanel>
+      <Border Classes="card" IsVisible="{Binding WhatYouNeed, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="section" Text="What you need" />
+          <TextBlock Text="{Binding WhatYouNeed}" TextWrapping="Wrap" />
+        </StackPanel>
+      </Border>
+      <StackPanel Spacing="4">
+        <TextBlock Text="Name *" />
+        <TextBox Text="{Binding Name}" />
+        <TextBlock Classes="error" Text="{Binding NameError}" IsVisible="{Binding NameError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+      </StackPanel>
+      <ItemsControl ItemsSource="{Binding Fields}">
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:FieldViewModel">
+            <StackPanel Spacing="4" Margin="0,0,0,12">
+              <TextBlock Text="{Binding Label}" IsVisible="{Binding IsText}" />
+              <TextBox Text="{Binding Value}" PasswordChar="{Binding PasswordChar}" PlaceholderText="{Binding Placeholder}" IsVisible="{Binding IsText}" />
+              <CheckBox IsChecked="{Binding BoolValue}" IsVisible="{Binding IsBool}">
+                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" />
+              </CheckBox>
+              <TextBlock Classes="small" Text="{Binding Help}" TextWrapping="Wrap"
+                         IsVisible="{Binding Help, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+              <TextBlock Classes="error" Text="{Binding Error}" IsVisible="{Binding HasError}" />
+            </StackPanel>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+      </StackPanel>
     </ScrollViewer>
   </DockPanel>
 </Window>
